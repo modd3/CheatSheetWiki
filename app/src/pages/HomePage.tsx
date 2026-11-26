@@ -8,6 +8,7 @@ import ScrollReveal from '../components/ScrollReveal';
 import TagBadge from '../components/TagBadge';
 import NumberFlowStat from '../components/NumberFlowStat';
 import Footer from '../components/Footer';
+import HeaderWave from '../components/HeaderWave';
 import { useArticles, useGuestbook, usePhotos, useTags } from '../lib/hooks';
 import { createGuestbookEntry } from '../lib/api';
 import type { Article, Category } from '../lib/api';
@@ -21,6 +22,14 @@ function categoryDisplayName(cat: Category): string {
 
 function CategorySection({ category, articles }: { category: Category; articles: Article[] }) {
   const displayArticles = articles.slice(0, 5);
+  // Section color palette per category
+  const sectionClass: Record<Category, string> = {
+    'software development': 'section-dev',
+    'red team': 'section-redteam',
+    'blue team': 'section-blueteam',
+    'bug bounty': 'section-bugbounty',
+    life: 'section-life',
+  };
   // Determine card sizes for bento layout
   // Row 1: lg(60%) + md(40%), Row 2: md(40%) + lg(60%), Row 3: lg(100%)
   const cardSizes: Array<'lg' | 'md'> = ['lg', 'md', 'md', 'lg', 'lg'];
@@ -179,7 +188,7 @@ export default function HomePage() {
     <div className="min-h-[100dvh] pb-20">
       <div className="max-w-[1200px] mx-auto px-6 md:px-10 lg:px-20 pt-10">
         {/* Hero Header */}
-        <div ref={heroRef} className="flex flex-col md:flex-row md:items-start md:justify-between gap-6 mb-12">
+        <div ref={heroRef} className="relative flex flex-col md:flex-row md:items-start md:justify-between gap-6 mb-12">
           <div>
             <LogoBlock />
           </div>
@@ -195,6 +204,9 @@ export default function HomePage() {
               </svg>
             </div>
           </div>
+          {/* Subtle animated wave behind the header */}
+          <HeaderWave />
+
           {/* Metadata cluster */}
           <div className="font-mono text-[11px] text-right space-y-0.5">
             <div>

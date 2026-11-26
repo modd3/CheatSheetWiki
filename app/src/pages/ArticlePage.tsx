@@ -6,6 +6,7 @@ import { useGSAP } from '@gsap/react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import LogoBlock from '../components/LogoBlock';
 import ThemeToggle from '../components/ThemeToggle';
+import HeaderWave from '../components/HeaderWave';
 import TagBadge from '../components/TagBadge';
 import { useArticle, useArticles } from '../lib/hooks';
 import { renderCodeBlock, renderMarkdown } from '../lib/markdown';
@@ -174,7 +175,7 @@ export default function ArticlePage() {
 
       {/* Header */}
       <div className="max-w-[1000px] mx-auto px-6 md:px-10 lg:px-20 pt-10">
-        <div className="flex items-center justify-between mb-8">
+        <div className="relative flex items-center justify-between mb-8">
           <LogoBlock />
           <div className="flex items-center gap-4">
             <Link
@@ -185,6 +186,7 @@ export default function ArticlePage() {
             </Link>
             <ThemeToggle />
           </div>
+          <HeaderWave />
         </div>
       </div>
 
@@ -239,7 +241,7 @@ export default function ArticlePage() {
               >
                 {article.category}
               </Link>
-              <h1 className="font-mono text-[22px] text-[var(--foreground)] mt-3 leading-tight">
+              <h1 className="font-mono text-[22px] text-[var(--heading)] mt-3 leading-tight">
                 {article.title}
               </h1>
               <div className="flex items-center gap-2 mt-3 font-mono text-[11px] text-[var(--muted-foreground)]">

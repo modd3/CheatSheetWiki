@@ -1,8 +1,16 @@
 import LogoBlock from '../components/LogoBlock';
 import ThemeToggle from '../components/ThemeToggle';
 import Footer from '../components/Footer';
+import { useSeo } from '../lib/seo';
 
 export default function ResumePage() {
+  useSeo({
+    title: 'Resume',
+    description: 'Alex Chen — software engineer. Resume, experience, and selected work.',
+    path: '/resume',
+    type: 'profile',
+  });
+
   return (
     <div className="min-h-[100dvh] pb-20">
       <div className="max-w-[680px] mx-auto px-6 md:px-10 pt-10">

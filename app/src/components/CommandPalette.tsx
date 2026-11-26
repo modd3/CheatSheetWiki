@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import type { KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useCommandPalette } from '../hooks/useCommandPalette';
 import { useDebouncedValue, useSearch } from '../lib/hooks';
@@ -54,9 +55,11 @@ export default function CommandPalette() {
   useEffect(() => {
     if (!open) return;
 
-    setQuery('');
-    setActiveIndex(0);
-    const frame = requestAnimationFrame(() => inputRef.current?.focus());
+    const frame = requestAnimationFrame(() => {
+      setQuery('');
+      setActiveIndex(0);
+      inputRef.current?.focus();
+    });
 
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
@@ -109,7 +112,7 @@ export default function CommandPalette() {
     setOpen(false);
   };
 
-  const handleKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
+  const handleKeyDown = (event: ReactKeyboardEvent<HTMLInputElement>) => {
     if (event.key === 'ArrowDown') {
       event.preventDefault();
       setActiveIndex((index) => (items.length ? (index + 1) % items.length : 0));

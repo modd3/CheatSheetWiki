@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import LogoBlock from '../components/LogoBlock';
 import ArticleListRow from '../components/ArticleListRow';
@@ -17,7 +17,15 @@ export default function NotesPage() {
   const activeCategory = categorySlugs[activeFilter] ?? 'all';
   const activeTag = params.get('tag') ?? '';
   const query = params.get('q') ?? '';
-  const [searchInput, setSearchInput] = useState(query);
+  const searchInputRef = useRef(query);
+
+  // Keep searchInputRef in sync when the URL changes (back/forward, direct links).
+  useEffect(() => {
+    searchInputRef.current = query;
+  }, [query]);
+
+  // Keep the input value in sync from the ref so setState isn't called in an effect.
+  const [searchInput, setSearchInput] = useState(searchInputRef.current);
 
   const updateParams = useCallback(
     (updates: Record<string, string | null>) => {
@@ -30,11 +38,6 @@ export default function NotesPage() {
     },
     [params, setParams],
   );
-
-  // Keep the input in sync when the URL changes (back/forward, links).
-  useEffect(() => {
-    setSearchInput(query);
-  }, [query]);
 
   // Debounce typing into the URL so filters stay linkable.
   useEffect(() => {
@@ -85,7 +88,7 @@ export default function NotesPage() {
   };
 
   const clearFilters = () => {
-    setSearchInput('');
+    searchInputRef.current = '';
     updateParams({ category: null, tag: null, q: null });
   };
 
@@ -136,7 +139,7 @@ export default function NotesPage() {
             {/* Search bar */}
             <div className="mb-4">
               <div className="flex items-center gap-2 px-3 py-2 border border-[var(--border)] rounded-lg bg-[var(--card)]">
-                <span className="font-mono text-sm text-[var(--muted-foreground)]">&gt;</span>
+                <span className="font-mono text-sm text-[var(--muted-foreground)]">{'>'}</span>
                 <input
                   type="text"
                   placeholder="search notes..."
@@ -170,7 +173,7 @@ export default function NotesPage() {
                     onClick={() => setSearchInput('')}
                     className="px-2.5 py-1 rounded-full border border-[var(--border)] hover:border-red-500/40 hover:text-red-500 transition-colors"
                   >
-                    q=&quot;{query}&quot; &times;
+                    q="{query}" &times;
                   </button>
                 )}
                 <button
