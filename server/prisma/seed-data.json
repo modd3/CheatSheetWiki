@@ -1,0 +1,392 @@
+{
+  "articles": [
+    {
+      "id": "dev-1",
+      "slug": "react-server-components-explained",
+      "title": "React Server Components Explained",
+      "category": "software development",
+      "date": "2025-04-12",
+      "readingTime": "8 min",
+      "description": "A deep dive into how React Server Components work, when to use them, and common pitfalls to avoid.",
+      "tags": [
+        "react",
+        "nextjs",
+        "frontend"
+      ],
+      "content": "## overview\n\nReact Server Components (RSC) represent a paradigm shift in how we think about React applications. They allow components to render exclusively on the server, sending only the minimal JavaScript needed to the client.\n\n## the problem\n\nTraditional React apps bundle all component logic to the client. Even static content that never changes requires JavaScript to render. RSC solves this by keeping server-only components... on the server.\n\n## how it works\n\nServer Components execute during the initial SSR pass and on subsequent navigations. They can access server-side resources directly — databases, file systems, internal APIs — without exposing these to the client.\n\nThe key insight: RSCs never hydrate. They render once on the server and their output (HTML + JSON description of Client Components) streams to the browser.\n\n## client boundaries\n\nUse the 'use client' directive to mark components that need browser APIs. Everything else defaults to server-only.\n\n## common mistakes\n\n— Don't import server-only modules into Client Components\n— Don't use browser APIs (window, document) in Server Components\n— Remember that state and interactivity require Client Components",
+      "codeBlocks": [
+        {
+          "language": "tsx",
+          "code": "// Server Component (default)\nasync function ProductList() {\n  const products = await db.products.findAll()\n  return (\n    <ul>\n      {products.map(p => (\n        <li key={p.id}>{p.name}</li>\n      ))}\n    </ul>\n  )\n}"
+        }
+      ]
+    },
+    {
+      "id": "dev-2",
+      "slug": "typescript-generics-patterns",
+      "title": "TypeScript Generics Patterns",
+      "category": "software development",
+      "date": "2025-03-28",
+      "readingTime": "6 min",
+      "description": "Advanced patterns for writing flexible, type-safe TypeScript code using generics.",
+      "tags": [
+        "typescript",
+        "patterns"
+      ],
+      "content": "## overview\n\nGenerics are TypeScript's most powerful feature. They let you write reusable code that maintains type safety across different use cases.\n\n## conditional types\n\nUse extends to create type-level if statements. This pattern powers libraries like Prisma and tRPC.\n\n## mapped types\n\nTransform existing types into new shapes. The built-in Partial, Required, and Record are all implemented using mapped types.\n\n## inference helpers\n\nUse infer to extract types from complex structures. This is the secret sauce behind ReturnType and Parameters.",
+      "codeBlocks": [
+        {
+          "language": "typescript",
+          "code": "type DeepReadonly<T> = {\n  readonly [K in keyof T]: T[K] extends object\n    ? DeepReadonly<T[K]>\n    : T[K]\n}"
+        }
+      ]
+    },
+    {
+      "id": "dev-3",
+      "slug": "building-cli-tools-with-rust",
+      "title": "Building CLI Tools with Rust",
+      "category": "software development",
+      "date": "2025-03-15",
+      "readingTime": "10 min",
+      "description": "How I rebuilt my JavaScript CLI tools in Rust and got 50x faster execution.",
+      "tags": [
+        "rust",
+        "cli",
+        "systems"
+      ],
+      "content": "## overview\n\nJavaScript CLIs suffer from cold start times. Node.js takes 100-300ms just to boot. Rust binaries start in microseconds.\n\n## clap for argument parsing\n\nThe clap crate makes CLI argument parsing ergonomic. Derive macros let you define your CLI interface as a struct.\n\n## error handling\n\nUse anyhow for application errors and thiserror for library errors. The ? operator makes error propagation clean.\n\n## file i/o\n\nRust's std::fs is straightforward for most operations. For async or high-throughput, use tokio::fs.",
+      "codeBlocks": [
+        {
+          "language": "rust",
+          "code": "use clap::Parser;\n\n#[derive(Parser)]\n#[command(name = \"cheatsheet\")]\nstruct Args {\n    #[arg(short, long)]\n    search: Option<String>,\n}\n\nfn main() -> anyhow::Result<()> {\n    let args = Args::parse();\n    println!(\"Hello, {:?}!\", args.search);\n    Ok(())\n}"
+        }
+      ]
+    },
+    {
+      "id": "dev-4",
+      "slug": "git-workflows-that-scale",
+      "title": "Git Workflows That Scale",
+      "category": "software development",
+      "date": "2025-02-20",
+      "readingTime": "7 min",
+      "description": "Branching strategies, commit conventions, and automation for teams of any size.",
+      "tags": [
+        "git",
+        "devops",
+        "workflow"
+      ],
+      "content": "## overview\n\nGit is simple. Scaling Git workflows is not. Here is what works for teams from 2 to 200 developers.\n\n## trunk-based development\n\nShort-lived branches merged to main daily. Feature flags replace long-lived feature branches. This is what Google and Meta use internally.\n\n## conventional commits\n\nFormat: type(scope): subject. Enables automatic changelogs, semantic versioning, and clear history."
+    },
+    {
+      "id": "dev-5",
+      "slug": "docker-for-local-dev",
+      "title": "Docker for Local Development",
+      "category": "software development",
+      "date": "2025-02-08",
+      "readingTime": "5 min",
+      "description": "Setting up reproducible dev environments with Docker Compose.",
+      "tags": [
+        "docker",
+        "devops"
+      ],
+      "content": "## overview\n\n\"Works on my machine\" is solved by Docker. A good local dev setup uses Compose to orchestrate your app, database, and cache.\n\n## compose file structure\n\nSeparate concerns: one compose.yml for services, overrides for local-specific config. Use profiles for optional services.\n\n## hot reloading\n\nMount your source code as a volume. Use nodemon, air, or similar for auto-restart on file changes."
+    },
+    {
+      "id": "dev-6",
+      "slug": "css-grid-layouts",
+      "title": "CSS Grid Layouts",
+      "category": "software development",
+      "date": "2025-01-22",
+      "readingTime": "4 min",
+      "description": "Practical CSS Grid patterns for complex layouts without frameworks.",
+      "tags": [
+        "css",
+        "frontend"
+      ],
+      "content": "## overview\n\nCSS Grid is the most powerful layout system in CSS. Most developers underuse it, reaching for Flexbox when Grid is the better tool.\n\n## bento grids\n\nThe bento layout pattern — asymmetric card grids — is trivial with grid-template-areas. Define named areas and assign cards to them.\n\n## responsive without media queries\n\nUse auto-fit, minmax(), and clamp() to create responsive grids that adapt without breakpoints."
+    },
+    {
+      "id": "dev-7",
+      "slug": "database-indexing-guide",
+      "title": "Database Indexing Guide",
+      "category": "software development",
+      "date": "2025-01-10",
+      "readingTime": "9 min",
+      "description": "When and how to use indexes. Covering B-trees, composite indexes, and common mistakes.",
+      "tags": [
+        "database",
+        "sql",
+        "performance"
+      ],
+      "content": "## overview\n\nIndexes are the single most impactful optimization you can make. They are also the easiest to get wrong.\n\n## b-tree indexes\n\nThe default index type in most databases. Good for equality and range queries. Each lookup is O(log n).\n\n## composite indexes\n\nColumn order matters. A composite index on (a, b, c) can satisfy queries on (a), (a, b), and (a, b, c) — but not (b) or (c) alone.\n\n## when indexes hurt\n\nWrites become slower (index maintenance). Too many indexes confuse the query planner. Unused indexes waste memory."
+    },
+    {
+      "id": "red-1",
+      "slug": "privilege-escalation-linux",
+      "title": "Linux Privilege Escalation Cheatsheet",
+      "category": "red team",
+      "date": "2025-04-05",
+      "readingTime": "12 min",
+      "description": "Manual enumeration techniques for escalating from low-priv user to root on Linux systems.",
+      "tags": [
+        "linux",
+        "privesc",
+        "enumeration"
+      ],
+      "content": "## overview\n\nPrivilege escalation is about finding the path of least resistance from your current user to root. Start with automated tools, but always verify manually.\n\n## initial enumeration\n\n— Check current user: whoami, id\n— Check sudo privileges: sudo -l (this is gold)\n— Check kernel version: uname -a\n— Check running processes: ps aux\n— Check cron jobs: crontab -l, ls -la /etc/cron*\n— Check SUID binaries: find / -perm -4000 2>/dev/null\n\n## kernel exploits\n\nIf the kernel is old, check exploit-db. Use linux-exploit-suggester to automate matching.\n\n## sudo abuse\n\nIf sudo -l shows commands you can run, check GTFOBins for each command. Many standard utilities have documented privilege escalation paths.\n\n## suid binaries\n\nSUID binaries run as their owner, not the caller. If you find a custom SUID binary, reverse engineer it. If it is a standard binary, check GTFOBins.\n\n## writable paths\n\nIf you can write to a directory in root's PATH, or to a file that root executes, you have an escalation path.",
+      "codeBlocks": [
+        {
+          "language": "bash",
+          "code": "# Quick enumeration script\n#!/bin/bash\necho \"=== User ===\"\nid\necho \"=== Sudo ===\"\nsudo -l 2>/dev/null\necho \"=== SUID ===\"\nfind / -perm -4000 -type f 2>/dev/null\necho \"=== Cron ===\"\nls -la /etc/cron* 2>/dev/null\necho \"=== Writable ===\"\nfind / -writable -type d 2>/dev/null | head -20"
+        }
+      ]
+    },
+    {
+      "id": "red-2",
+      "slug": "active-directory-attacks",
+      "title": "Active Directory Attack Guide",
+      "category": "red team",
+      "date": "2025-03-20",
+      "readingTime": "15 min",
+      "description": "Common Active Directory attack techniques from initial access to domain admin.",
+      "tags": [
+        "windows",
+        "ad",
+        "pentesting"
+      ],
+      "content": "## overview\n\nActive Directory is the most common identity system in enterprise environments. Understanding AD attacks is essential for red teamers.\n\n## reconnaissance\n\n— BloodHound: map the entire AD attack path\n— ldapdomaindump: extract AD data via LDAP\n— enum4linux: SMB/NetBIOS enumeration\n\n## credential access\n\n— Kerberoasting: request TGS tickets for service accounts, crack offline\n— AS-REP Roasting: similar to Kerberoasting for accounts with \"Do not require Kerberos preauthentication\"\n— DCSync: simulate a Domain Controller to pull password hashes\n\n## lateral movement\n\n— Pass-the-Hash: authenticate with NTLM hash instead of password\n— Pass-the-Ticket: use stolen Kerberos tickets\n— Overpass-the-Hash: convert NTLM hash to Kerberos ticket\n\n## persistence\n\n— Golden Ticket: forge a TGT with krbtgt hash\n— Silver Ticket: forge a TGS for a specific service\n— DCShadow: push malicious changes to AD via a rogue DC",
+      "codeBlocks": [
+        {
+          "language": "bash",
+          "code": "# Kerberoasting\nimpacket-GetUserSPNs -dc-ip 192.168.1.1 domain.com/user -request -outputfile hashes.txt\njohn --wordlist=rockyou.txt hashes.txt\n\n# BloodHound ingestor\nbloodhound-python -u user -p pass -d domain.com -c All\n# Then import to BloodHound GUI"
+        }
+      ]
+    },
+    {
+      "id": "red-3",
+      "slug": "web-application-exploitation",
+      "title": "Web Application Exploitation",
+      "category": "red team",
+      "date": "2025-03-01",
+      "readingTime": "11 min",
+      "description": "From recon to shell — a methodology for testing web applications.",
+      "tags": [
+        "web",
+        "exploitation",
+        "methodology"
+      ],
+      "content": "## overview\n\nWeb apps are the most common attack surface. A systematic approach prevents missing low-hanging fruit.\n\n## reconnaissance\n\n— Subdomain enumeration: amass, subfinder, crt.sh\n— Technology detection: Wappalyzer, builtwith\n— Content discovery: ffuf, dirsearch, gobuster\n— Parameter discovery: arjun, x8\n\n## common vulnerabilities\n\n— SQL Injection: always test manually, do not rely on scanners\n— XSS: check all input vectors, including headers and URL parameters\n— IDOR: test every endpoint with different user sessions\n— SSRF: look for URL parameters, webhooks, and PDF generators\n— File Upload: bypass extension filters, test content-type validation\n\n## authentication testing\n\n— Test for weak password policies\n— Check rate limiting on login endpoints\n— Test password reset flows for token prediction\n— Look for JWT implementation flaws",
+      "codeBlocks": [
+        {
+          "language": "bash",
+          "code": "# Subdomain enumeration pipeline\nsubfinder -d target.com -all -o subs.txt\namass enum -d target.com -o amass.txt\ncat subs.txt amass.txt | sort -u | httpx -title -tech-detect\n\n# Fuzzing for hidden endpoints\nffuf -u https://target.com/FUZZ -w wordlist.txt -mc 200,301,302"
+        }
+      ]
+    },
+    {
+      "id": "red-4",
+      "slug": "reverse-engineering-basics",
+      "title": "Reverse Engineering Basics",
+      "category": "red team",
+      "date": "2025-02-14",
+      "readingTime": "9 min",
+      "description": "Getting started with static and dynamic analysis of binary programs.",
+      "tags": [
+        "reversing",
+        "binary",
+        "malware"
+      ],
+      "content": "## overview\n\nReverse engineering is the art of understanding what a program does without source code. Essential for malware analysis and vulnerability research.\n\n## static analysis\n\n— strings: extract readable strings from binaries\n— file: identify file type and architecture\n— nm/objdump: list symbols and disassemble\n— Ghidra: free IDA Pro alternative from NSA\n\n## dynamic analysis\n\n— gdb/lldb: debuggers for Linux/macOS\n— x64dbg: Windows debugger\n— strace/ltrace: trace system and library calls\n— procmon: Windows process monitor\n\n## common patterns\n\n— Look for interesting strings first (API keys, URLs, passwords)\n— Identify the compiler and any packing/obfuscation\n— Find the main function and trace execution flow\n— Look for crypto constants (S-boxes, magic numbers)"
+    },
+    {
+      "id": "red-5",
+      "slug": "buffer-overflow-exploitation",
+      "title": "Buffer Overflow Exploitation",
+      "category": "red team",
+      "date": "2025-01-30",
+      "readingTime": "14 min",
+      "description": "Stack-based buffer overflow exploitation on modern Linux systems with ASLR and NX.",
+      "tags": [
+        "exploitation",
+        "binary",
+        "low-level"
+      ],
+      "content": "## overview\n\nBuffer overflows are the classic memory corruption vulnerability. Modern mitigations (ASLR, NX, stack canaries) make exploitation harder but not impossible.\n\n## the stack\n\nUnderstand the stack layout: return address, saved frame pointer, local variables. Overflowing a local buffer lets you overwrite the return address.\n\n## bypassing nx\n\nNX marks the stack as non-executable. Use Return-Oriented Programming (ROP) to reuse existing code fragments (gadgets) from the binary and libc.\n\n## bypassing aslr\n\nASLR randomizes memory addresses. Leak a pointer (format string bug, info leak) to calculate base addresses. Or use partial overwrites.\n\n## exploit development workflow\n\n1. Crash the program with a large input\n2. Find the exact offset to the return address\n3. Identify useful gadgets (ROPgadget, ROPeer)\n4. Build the exploit chain\n5. Test locally, then against the remote target"
+    },
+    {
+      "id": "blue-1",
+      "slug": "siem-detection-rules",
+      "title": "SIEM Detection Rules",
+      "category": "blue team",
+      "date": "2025-04-01",
+      "readingTime": "8 min",
+      "description": "Writing effective detection rules for your SIEM. Sigma rules, false positive management, and tuning.",
+      "tags": [
+        "siem",
+        "detection",
+        "sigma"
+      ],
+      "content": "## overview\n\nA detection rule is only as good as its signal-to-noise ratio. The best rules are specific enough to catch real threats but loose enough to handle variations.\n\n## sigma rules\n\nSigma is a generic signature format for SIEM systems. Write once, convert to Splunk, Elastic, Sentinel, etc.\n\n## detection engineering process\n\n1. Identify the threat (TTP from MITRE ATT&CK)\n2. Find the data source (Windows Event Logs, Sysmon, EDR)\n3. Identify the detection logic (what makes this malicious?)\n4. Write the rule\n5. Test against known-bad and known-good data\n6. Deploy with alert-only (no auto-response)\n7. Tune based on false positive rate\n\n## common detection patterns\n\n— Process creation with suspicious command lines\n— Outbound connections from unusual processes\n— Service creation for persistence\n— LSASS access (credential dumping)\n— WMI event subscription (living off the land)",
+      "codeBlocks": [
+        {
+          "language": "yaml",
+          "code": "title: LSASS Memory Access\ndetection:\n  selection:\n    CallTrace|contains:\n      - 'dbghelp.dll'\n      - 'dbgcore.dll'\n  condition: selection\nlevel: high"
+        }
+      ]
+    },
+    {
+      "id": "blue-2",
+      "slug": "incident-response-playbook",
+      "title": "Incident Response Playbook",
+      "category": "blue team",
+      "date": "2025-03-10",
+      "readingTime": "10 min",
+      "description": "A structured approach to handling security incidents from detection to post-incident review.",
+      "tags": [
+        "ir",
+        "dfir",
+        "playbook"
+      ],
+      "content": "## overview\n\nIncident response is not just technical — it is organizational. Having a playbook prevents panic and ensures consistent handling.\n\n## the phases\n\n— Preparation: tools, contacts, escalation paths\n— Detection & Analysis: triage the alert, scope the incident\n— Containment: short-term (isolate affected systems) and long-term (patch the vulnerability)\n— Eradication: remove attacker access and malware\n— Recovery: restore systems from clean backups\n— Post-Incident: lessons learned, report writing\n\n## key artifacts to collect\n\n— Memory dumps from affected systems\n— Disk images (if necessary)\n— Network logs (firewall, proxy, DNS)\n— Endpoint telemetry (EDR, Sysmon)\n— Authentication logs"
+    },
+    {
+      "id": "blue-3",
+      "slug": "threat-hunting-methodology",
+      "title": "Threat Hunting Methodology",
+      "category": "blue team",
+      "date": "2025-02-25",
+      "readingTime": "7 min",
+      "description": "Proactive threat hunting: hypothesis-driven searches for adversaries already in your environment.",
+      "tags": [
+        "threat-hunting",
+        "proactive",
+        "dfir"
+      ],
+      "content": "## overview\n\nThreat hunting assumes compromise. Instead of waiting for alerts, you actively search for indicators of attacker presence.\n\n## hypothesis-driven hunting\n\nStart with a hypothesis: \"An attacker might be using PowerShell to download payloads.\" Then search your data for evidence.\n\n## hunting loops\n\n1. Form a hypothesis based on threat intel or TTPs\n2. Search your data for supporting evidence\n3. Analyze findings — true positive or false positive?\n4. If true positive: escalate to incident response\n5. If false positive: tune the hunt or refine the hypothesis\n6. Document findings and convert successful hunts to detection rules\n\n## data sources\n\n— EDR telemetry (process, network, file events)\n— Windows Event Logs\n— Sysmon\n— DNS logs\n— Proxy/firewall logs\n— Authentication logs"
+    },
+    {
+      "id": "bb-1",
+      "slug": "bug-bounty-recon-automation",
+      "title": "Bug Bounty Recon Automation",
+      "category": "bug bounty",
+      "date": "2025-03-25",
+      "readingTime": "9 min",
+      "description": "My recon pipeline for bug bounty programs. From target scope to actionable endpoints.",
+      "tags": [
+        "recon",
+        "automation",
+        "methodology"
+      ],
+      "content": "## overview\n\nGood recon is what separates successful bug bounty hunters from the rest. I spend 70% of my time on recon, 30% on testing.\n\n## my pipeline\n\n1. **Scope enumeration**: Parse scope from program page (BBRF, reconftw)\n2. **Subdomain enumeration**: subfinder, amass, crt.sh, chaos\n3. **DNS resolution**: massdns, dnsx\n4. **HTTP probing**: httpx (get titles, tech, status codes)\n5. **Port scanning**: naabu for common ports\n6. **Screenshotting**: aquatone or gowitness\n7. **Content discovery**: ffuf on all discovered endpoints\n8. **Vulnerability scanning**: nuclei with custom templates\n9. **JavaScript analysis**: linkfinder, secretfinder on JS files\n\n## automation\n\nI run this pipeline weekly using GitHub Actions. New subdomains and endpoints are diffed against the previous run, so I only look at what changed.\n\n## tips\n\n— Focus on wildcard scopes — less competition\n— Look for acquisitions — new domains, old code\n— Test staging/dev environments separately\n— API documentation (Swagger, Postman) is a goldmine",
+      "codeBlocks": [
+        {
+          "language": "bash",
+          "code": "# One-liner recon pipeline\nsubfinder -d target.com -all |   dnsx -a -aaaa |   httpx -title -tech-detect -status-code |   tee alive-hosts.txt\n\n# Content discovery on all hosts\ncat alive-hosts.txt | awk '{print $1}' |   xargs -P10 -I{} ffuf -u {}/FUZZ -w wordlist.txt"
+        }
+      ]
+    },
+    {
+      "id": "bb-2",
+      "slug": "finding-hidden-api-endpoints",
+      "title": "Finding Hidden API Endpoints",
+      "category": "bug bounty",
+      "date": "2025-02-05",
+      "readingTime": "6 min",
+      "description": "Techniques for discovering undocumented API endpoints and parameters.",
+      "tags": [
+        "api",
+        "recon",
+        "web"
+      ],
+      "content": "## overview\n\nModern applications are API-driven. The frontend is just a consumer of the API. Finding undocumented endpoints often leads to IDOR, data exposure, or broken access control.\n\n## sources of endpoints\n\n— JavaScript files: deobfuscate and grep for routes\n— Mobile apps: intercept traffic or decompile APK\n— API documentation: look for /api/docs, /swagger.json, /openapi.json\n— GitHub: search the org for leaked API specs\n— Wayback Machine: historical endpoints that still work\n\n## parameter discovery\n\n— arjun: discover hidden GET/POST parameters\n— x8: fast parameter discovery with reflection analysis\n— Wordlists: combine multiple parameter wordlists\n\n## testing techniques\n\n— Method switching: POST → PUT → PATCH → DELETE\n— Versioning: /v1/ → /v2/ → /internal/ → /beta/\n— Path normalization: /api/users/123 → /api/users/123/\n— Case variations: /API/Users vs /api/users"
+    },
+    {
+      "id": "life-1",
+      "slug": "learning-how-to-learn",
+      "title": "Learning How to Learn",
+      "category": "life",
+      "date": "2025-04-08",
+      "readingTime": "7 min",
+      "description": "Techniques for efficient learning that I have collected over years of self-teaching.",
+      "tags": [
+        "learning",
+        "productivity"
+      ],
+      "content": "## overview\n\nLearning is a skill you can improve. After teaching myself programming, security, and several other disciplines, here is what works.\n\n## spaced repetition\n\nReview material at increasing intervals. Use Anki for facts, concepts, and command syntax. Your brain consolidates memories during sleep — give it time.\n\n## active recall\n\nDo not re-read. Close the book and explain the concept out loud. If you cannot, you do not know it yet. Flashcards force active recall.\n\n## teach what you learn\n\nThe best way to solidify knowledge is to teach it. Write blog posts, give talks, answer questions on forums. Teaching exposes gaps in your understanding.\n\n## project-based learning\n\nTutorials give you false confidence. Build something real. Struggle with real problems. That struggle is where learning happens.\n\n## the dip\n\nEvery new skill has a \"dip\" — a period where you are working hard but not seeing progress. Push through. The breakthrough comes suddenly after consistent effort."
+    },
+    {
+      "id": "life-2",
+      "slug": "my-terminal-setup",
+      "title": "My Terminal Setup",
+      "category": "life",
+      "date": "2025-03-05",
+      "readingTime": "5 min",
+      "description": "Tools, fonts, and configuration for a productive terminal environment.",
+      "tags": [
+        "tools",
+        "terminal",
+        "productivity"
+      ],
+      "content": "## overview\n\nI spend most of my day in the terminal. A good setup reduces friction and makes complex tasks feel effortless.\n\n## shell\n\nI use zsh with Oh My Zsh. The git plugin saves me hundreds of keystrokes daily. Autosuggestions and syntax highlighting catch errors before I press Enter.\n\n## terminal emulator\n\nAlacritty: GPU-accelerated, minimal config, fast. I have tried them all — iTerm2, Kitty, WezTerm, Ghostty. Alacritty hits the sweet spot for me.\n\n## tmux\n\nEssential for remote work and long-running tasks. My workflow: one tmux session per project, windows for different tasks (editor, server, tests, shell).\n\n## essential tools\n\n— fzf: fuzzy finder for files, history, everything\n— ripgrep: grep but fast and respects .gitignore\n— fd: find replacement that just works\n— bat: cat with syntax highlighting\n— eza: ls replacement with git integration\n— zoxide: cd that learns your habits\n— starship: minimal, fast prompt",
+      "codeBlocks": [
+        {
+          "language": "bash",
+          "code": "# ~/.zshrc essentials\nplugins=(git z tmux zsh-autosuggestions zsh-syntax-highlighting)\n\n# fzf key bindings\nsource <(fzf --zsh)\n\n# zoxide\neval \"$(zoxide init zsh)\"\nalias cd=\"z\"\n\n# Starship prompt\neval \"$(starship init zsh)\""
+        }
+      ]
+    },
+    {
+      "id": "life-3",
+      "slug": "why-i-write",
+      "title": "Why I Write",
+      "category": "life",
+      "date": "2025-01-18",
+      "readingTime": "4 min",
+      "description": "On the value of writing as a developer and security practitioner.",
+      "tags": [
+        "writing",
+        "reflection"
+      ],
+      "content": "## overview\n\nI started this blog as a personal reference. I needed a place to document commands, techniques, and concepts I kept forgetting. It has become much more than that.\n\n## writing clarifies thinking\n\nYou cannot write clearly about something you do not understand. The act of writing forces you to fill in gaps and challenge assumptions.\n\n## writing creates opportunities\n\nEvery major career opportunity I have had came from something I wrote online. Writing is networking at scale — you help thousands while you sleep.\n\n## the reference problem\n\nI google my own blog posts regularly. Writing things down in your own words creates a personal knowledge base that search engines can find.\n\n## consistency over quality\n\nSome posts are better than others. That is fine. The habit of writing regularly matters more than any individual post. Volume creates quality over time."
+    }
+  ],
+  "guestbookEntries": [
+    {
+      "author": "alex",
+      "message": "Great resource for pentesting notes!",
+      "date": "2025-04-10"
+    },
+    {
+      "author": "sarah",
+      "message": "The AD attack guide saved me during an engagement.",
+      "date": "2025-04-05"
+    },
+    {
+      "author": "mike",
+      "message": "Love the terminal aesthetic. Clean and fast.",
+      "date": "2025-03-28"
+    }
+  ],
+  "photos": [
+    {
+      "id": "p1",
+      "caption": "Desk setup 2025",
+      "color": "#3f3f46"
+    },
+    {
+      "id": "p2",
+      "caption": "Terminal in action",
+      "color": "#27272a"
+    },
+    {
+      "id": "p3",
+      "caption": "Conference notes",
+      "color": "#52525b"
+    },
+    {
+      "id": "p4",
+      "caption": "Late night coding",
+      "color": "#18181b"
+    }
+  ]
+}

@@ -1,0 +1,65 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// Categories are validated in the app layer (Zod) against this fixed set:
+// 'software development' | 'red team' | 'blue team' | 'bug bounty' | 'life'
+model Article {
+  id          String       @id @default(cuid())
+  slug        String       @unique
+  title       String
+  category    String
+  date        DateTime
+  readingTime String
+  description String
+  content     String
+  tags        ArticleTag[]
+  codeBlocks  CodeBlock[]
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  @@index([category])
+}
+
+model Tag {
+  id       String       @id @default(cuid())
+  name     String       @unique
+  articles ArticleTag[]
+}
+
+model ArticleTag {
+  articleId String
+  tagId     String
+  article   Article @relation(fields: [articleId], references: [id], onDelete: Cascade)
+  tag       Tag     @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([articleId, tagId])
+}
+
+model CodeBlock {
+  id        String  @id @default(cuid())
+  language  String
+  code      String
+  order     Int     @default(0)
+  articleId String
+  article   Article @relation(fields: [articleId], references: [id], onDelete: Cascade)
+}
+
+model GuestbookEntry {
+  id      String   @id @default(cuid())
+  author  String
+  message String
+  date    DateTime @default(now())
+}
+
+model Photo {
+  id        String   @id @default(cuid())
+  caption   String
+  color     String
+  createdAt DateTime @default(now())
+}

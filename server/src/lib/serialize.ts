@@ -1,0 +1,22 @@
+export const articleInclude = {
+  tags: { include: { tag: true } },
+  codeBlocks: true,
+};
+
+// Shape a Prisma article (with relations) into the flat shape the frontend expects.
+export function serializeArticle(article: any) {
+  return {
+    id: article.id,
+    slug: article.slug,
+    title: article.title,
+    category: article.category,
+    date: article.date.toISOString().slice(0, 10),
+    readingTime: article.readingTime,
+    description: article.description,
+    content: article.content,
+    tags: article.tags?.map((t: any) => t.tag.name) ?? [],
+    codeBlocks: article.codeBlocks
+      ?.sort((a: any, b: any) => a.order - b.order)
+      .map((cb: any) => ({ language: cb.language, code: cb.code })),
+  };
+}
