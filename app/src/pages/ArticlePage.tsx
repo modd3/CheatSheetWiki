@@ -3,11 +3,14 @@ import { useParams, Link } from 'react-router-dom';
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { useGSAP } from '@gsap/react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import LogoBlock from '../components/LogoBlock';
 import ThemeToggle from '../components/ThemeToggle';
-
+import TagBadge from '../components/TagBadge';
 import { useArticle, useArticles } from '../lib/hooks';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { renderCodeBlock, renderMarkdown } from '../lib/markdown';
+import { useSeo, SITE_URL } from '../lib/seo';
+import { categoryHref } from '../lib/categories';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -42,46 +45,6 @@ function ReadingProgressBar() {
   );
 }
 
-function parseContent(content: string): { type: string; content: string; level?: number }[] {
-  const lines = content.split('\n').filter((l) => l.trim());
-  const blocks: { type: string; content: string; level?: number }[] = [];
-
-  let currentParagraph = '';
-
-  for (const line of lines) {
-    const trimmed = line.trim();
-
-    if (trimmed.startsWith('## ')) {
-      if (currentParagraph) {
-        blocks.push({ type: 'paragraph', content: currentParagraph.trim() });
-        currentParagraph = '';
-      }
-      blocks.push({ type: 'heading', content: trimmed.replace('## ', ''), level: 2 });
-    } else if (trimmed.startsWith('— ')) {
-      if (currentParagraph) {
-        blocks.push({ type: 'paragraph', content: currentParagraph.trim() });
-        currentParagraph = '';
-      }
-      // List item
-      blocks.push({ type: 'list', content: trimmed.replace('— ', '') });
-    } else if (trimmed.startsWith('**') && trimmed.endsWith('**')) {
-      if (currentParagraph) {
-        blocks.push({ type: 'paragraph', content: currentParagraph.trim() });
-        currentParagraph = '';
-      }
-      blocks.push({ type: 'bold', content: trimmed.slice(2, -2) });
-    } else {
-      currentParagraph += (currentParagraph ? ' ' : '') + trimmed;
-    }
-  }
-
-  if (currentParagraph) {
-    blocks.push({ type: 'paragraph', content: currentParagraph.trim() });
-  }
-
-  return blocks;
-}
-
 export default function ArticlePage() {
   const { slug } = useParams<{ slug: string }>();
   const { data: article, loading, error } = useArticle(slug);
@@ -90,6 +53,42 @@ export default function ArticlePage() {
   const articleRef = useRef<HTMLDivElement>(null);
   const [activeSection, setActiveSection] = useState('');
   const [tocCollapsed, setTocCollapsed] = useState(false);
+  const [copied, setCopied] = useState(false);
+
+  const rendered = useMemo(() => renderMarkdown(article?.content ?? ''), [article?.content]);
+  const sections = useMemo(
+    () => rendered.headings.filter((heading) => heading.level === 2),
+    [rendered],
+  );
+  const bodyHtml = useMemo(() => {
+    const legacy = (article?.codeBlocks ?? [])
+      .map((block) => renderCodeBlock(block.language, block.code))
+      .join('\n');
+    return `${rendered.html}\n${legacy}`;
+  }, [rendered, article?.codeBlocks]);
+
+  useSeo({
+    title: article?.title,
+    description: article?.description,
+    path: article ? `/article/${article.slug}` : undefined,
+    type: 'article',
+    publishedTime: article?.date,
+    tags: article?.tags,
+    jsonLd: article
+      ? {
+          '@context': 'https://schema.org',
+          '@type': 'BlogPosting',
+          headline: article.title,
+          description: article.description,
+          datePublished: article.date,
+          dateModified: article.date,
+          keywords: article.tags.join(', '),
+          author: { '@type': 'Organization', name: 'cheatsheet.wiki' },
+          publisher: { '@type': 'Organization', name: 'cheatsheet.wiki' },
+          mainEntityOfPage: `${SITE_URL}/article/${article.slug}`,
+        }
+      : undefined,
+  });
 
   // Get prev/next articles
   const currentIndex = (allArticles ?? []).findIndex((a) => a.slug === slug);
@@ -99,34 +98,53 @@ export default function ArticlePage() {
       ? allArticles[currentIndex + 1]
       : null;
 
-  // Parse sections for TOC
-  const sections = useMemo(() => {
-    if (!article) return [];
-    const lines = article.content.split('\n');
-    return lines
-      .filter((l) => l.trim().startsWith('## '))
-      .map((l) => l.trim().replace('## ', ''));
-  }, [article]);
-
   // ScrollTrigger for TOC active section
-  useGSAP(() => {
-    if (!articleRef.current || sections.length === 0) return;
+  useGSAP(
+    () => {
+      if (!articleRef.current || sections.length === 0) return;
 
-    const headingElements = articleRef.current.querySelectorAll('[data-section]');
-    headingElements.forEach((el) => {
-      ScrollTrigger.create({
-        trigger: el,
-        start: 'top 30%',
-        end: 'bottom 30%',
-        onEnter: () => setActiveSection(el.getAttribute('data-section') || ''),
-        onEnterBack: () => setActiveSection(el.getAttribute('data-section') || ''),
+      const triggers: ScrollTrigger[] = [];
+      const headingElements = articleRef.current.querySelectorAll<HTMLElement>('h2[id]');
+
+      headingElements.forEach((el) => {
+        triggers.push(
+          ScrollTrigger.create({
+            trigger: el,
+            start: 'top 30%',
+            end: 'bottom 30%',
+            onEnter: () => setActiveSection(el.id),
+            onEnterBack: () => setActiveSection(el.id),
+          }),
+        );
       });
-    });
 
-    return () => {
-      ScrollTrigger.getAll().forEach((st) => st.kill());
-    };
-  }, { scope: articleRef, dependencies: [sections] });
+      return () => {
+        triggers.forEach((trigger) => trigger.kill());
+      };
+    },
+    { scope: articleRef, dependencies: [sections] },
+  );
+
+  const copyLink = async () => {
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2000);
+    } catch {
+      setCopied(false);
+    }
+  };
+
+  const shareOnX = () => {
+    if (!article) return;
+    const url = window.location.href;
+    const text = `${article.title} · cheatsheet.wiki`;
+    window.open(
+      `https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}&url=${encodeURIComponent(url)}`,
+      '_blank',
+      'noopener,noreferrer',
+    );
+  };
 
   if (loading) {
     return (
@@ -150,8 +168,6 @@ export default function ArticlePage() {
     );
   }
 
-  const contentBlocks = parseContent(article.content);
-
   return (
     <div className="min-h-[100dvh]">
       <ReadingProgressBar />
@@ -160,7 +176,15 @@ export default function ArticlePage() {
       <div className="max-w-[1000px] mx-auto px-6 md:px-10 lg:px-20 pt-10">
         <div className="flex items-center justify-between mb-8">
           <LogoBlock />
-          <ThemeToggle />
+          <div className="flex items-center gap-4">
+            <Link
+              to="/notes"
+              className="font-mono text-[11px] text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition-colors"
+            >
+              cd ~/notes
+            </Link>
+            <ThemeToggle />
+          </div>
         </div>
       </div>
 
@@ -184,20 +208,20 @@ export default function ArticlePage() {
                 <nav className="space-y-1">
                   {sections.map((section) => (
                     <a
-                      key={section}
-                      href={`#${section}`}
+                      key={section.id}
+                      href={`#${section.id}`}
                       onClick={(e) => {
                         e.preventDefault();
-                        document.getElementById(section)?.scrollIntoView({ behavior: 'smooth' });
+                        document.getElementById(section.id)?.scrollIntoView({ behavior: 'smooth' });
                       }}
                       className={`block font-mono text-[11px] py-1 transition-colors duration-100 ${
-                        activeSection === section
+                        activeSection === section.id
                           ? 'text-red-500 border-l-2 border-red-500 pl-2'
                           : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)] pl-2.5'
                       }`}
                     >
                       <span className="text-[var(--muted-foreground)]">$ </span>
-                      {section}
+                      {section.text}
                     </a>
                   ))}
                 </nav>
@@ -209,9 +233,12 @@ export default function ArticlePage() {
           <article ref={articleRef} className="flex-1 min-w-0 max-w-[720px]">
             {/* Article header */}
             <header className="mb-8">
-              <span className="font-mono text-[13px] text-[var(--muted-foreground)] bracket">
+              <Link
+                to={categoryHref(article.category)}
+                className="font-mono text-[13px] text-[var(--muted-foreground)] bracket hover:text-red-500 transition-colors"
+              >
                 {article.category}
-              </span>
+              </Link>
               <h1 className="font-mono text-[22px] text-[var(--foreground)] mt-3 leading-tight">
                 {article.title}
               </h1>
@@ -228,92 +255,43 @@ export default function ArticlePage() {
             </header>
 
             {/* Article body */}
-            <div className="prose-custom">
-              {contentBlocks.map((block, i) => {
-                if (block.type === 'heading') {
-                  return (
-                    <h2
-                      key={i}
-                      id={block.content}
-                      data-section={block.content}
-                      className="font-mono text-[15px] text-[var(--foreground)] mt-8 mb-3 bracket"
-                    >
-                      {block.content}
-                    </h2>
-                  );
-                }
-                if (block.type === 'paragraph') {
-                  return (
-                    <p key={i} className="text-[14px] text-[var(--foreground)] leading-[1.65] mb-4">
-                      {block.content}
-                    </p>
-                  );
-                }
-                if (block.type === 'list') {
-                  return (
-                    <div key={i} className="flex gap-2 text-[14px] text-[var(--foreground)] leading-[1.65] mb-2 pl-2">
-                      <span className="text-[var(--muted-foreground)] flex-shrink-0">—</span>
-                      <span>{block.content}</span>
-                    </div>
-                  );
-                }
-                if (block.type === 'bold') {
-                  return (
-                    <p key={i} className="text-[14px] font-medium text-[var(--foreground)] leading-[1.65] mb-4">
-                      {block.content}
-                    </p>
-                  );
-                }
-                return null;
-              })}
-
-              {/* Code blocks */}
-              {article.codeBlocks?.map((cb, i) => (
-                <div key={i} className="code-block my-6">
-                  {/* Terminal chrome */}
-                  <div className="flex items-center justify-between px-4 h-9 border-b border-zinc-800">
-                    <div className="flex items-center gap-1.5">
-                      <span className="w-2.5 h-2.5 rounded-full bg-red-500" />
-                      <span className="w-2.5 h-2.5 rounded-full bg-yellow-500" />
-                      <span className="w-2.5 h-2.5 rounded-full bg-green-500" />
-                    </div>
-                    <span className="font-mono text-[10px] text-zinc-500 uppercase">{cb.language}</span>
-                  </div>
-                  <pre>
-                    <code>{cb.code}</code>
-                  </pre>
-                </div>
-              ))}
-            </div>
+            <div className="prose-custom" dangerouslySetInnerHTML={{ __html: bodyHtml }} />
 
             {/* Article footer */}
             <footer className="mt-12 pt-6 border-t border-[var(--border)]">
               {/* Tags */}
               <div className="flex flex-wrap gap-2 mb-6">
                 {article.tags.map((tag) => (
-                  <span key={tag} className="font-mono text-[11px] text-[var(--muted-foreground)] bracket">
-                    {tag}
-                  </span>
+                  <TagBadge
+                    key={tag}
+                    name={tag}
+                    to={`/notes?tag=${encodeURIComponent(tag)}`}
+                  />
                 ))}
               </div>
 
               {/* Share */}
               <div className="flex items-center gap-4 mb-8">
-                <span className="font-mono text-[11px] text-[var(--muted-foreground)] cursor-pointer hover:text-red-500 transition-colors">
+                <button
+                  type="button"
+                  onClick={shareOnX}
+                  className="font-mono text-[11px] text-[var(--muted-foreground)] cursor-pointer hover:text-red-500 transition-colors"
+                >
                   share on x
-                </span>
-                <span className="font-mono text-[11px] text-[var(--muted-foreground)] cursor-pointer hover:text-red-500 transition-colors">
-                  copy link
-                </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={copyLink}
+                  className="font-mono text-[11px] text-[var(--muted-foreground)] cursor-pointer hover:text-red-500 transition-colors"
+                >
+                  {copied ? 'copied ✓' : 'copy link'}
+                </button>
               </div>
 
               {/* Prev/Next navigation */}
               <div className="grid grid-cols-2 gap-4">
                 {prevArticle ? (
-                  <Link
-                    to={`/article/${prevArticle.slug}`}
-                    className="group"
-                  >
+                  <Link to={`/article/${prevArticle.slug}`} className="group">
                     <span className="font-mono text-[11px] text-[var(--muted-foreground)] flex items-center gap-1">
                       <ChevronLeft size={12} /> previous
                     </span>
@@ -325,10 +303,7 @@ export default function ArticlePage() {
                   <div />
                 )}
                 {nextArticle ? (
-                  <Link
-                    to={`/article/${nextArticle.slug}`}
-                    className="group text-right"
-                  >
+                  <Link to={`/article/${nextArticle.slug}`} className="group text-right">
                     <span className="font-mono text-[11px] text-[var(--muted-foreground)] flex items-center gap-1 justify-end">
                       next <ChevronRight size={12} />
                     </span>

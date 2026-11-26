@@ -54,6 +54,25 @@ export interface TagCount {
   count: number;
 }
 
+export interface Contributor {
+  id: string;
+  name: string;
+  username: string;
+  github: string;
+  bio: string;
+  avatarUrl?: string;
+  contributions: number;
+  joined: string;
+  expertise: string[];
+}
+
+export interface SearchParams {
+  q?: string;
+  category?: Category;
+  tag?: string;
+  limit?: number;
+}
+
 class ApiError extends Error {
   status: number;
 
@@ -122,6 +141,28 @@ export function deleteArticle(slug: string): Promise<void> {
 
 export function getAllTags(): Promise<TagCount[]> {
   return request<TagCount[]>('/tags');
+}
+
+// ---- Search ----
+
+export function searchArticles(params: SearchParams): Promise<Article[]> {
+  const search = new URLSearchParams();
+  if (params.q) search.set('q', params.q);
+  if (params.category) search.set('category', params.category);
+  if (params.tag) search.set('tag', params.tag);
+  if (params.limit) search.set('limit', String(params.limit));
+  const qs = search.toString();
+  return request<Article[]>(`/search${qs ? `?${qs}` : ''}`);
+}
+
+// ---- Contributors ----
+
+export function getContributors(): Promise<Contributor[]> {
+  return request<Contributor[]>('/contributors');
+}
+
+export function getContributor(username: string): Promise<Contributor> {
+  return request<Contributor>(`/contributors/${encodeURIComponent(username)}`);
 }
 
 // ---- Guestbook ----

@@ -20,6 +20,17 @@ interface SeedArticle {
   codeBlocks?: { language: string; code: string }[];
 }
 
+interface SeedContributor {
+  name: string;
+  username: string;
+  github: string;
+  bio: string;
+  avatarUrl?: string;
+  contributions: number;
+  joined: string;
+  expertise?: string[];
+}
+
 interface SeedData {
   articles: SeedArticle[];
   guestbookEntries: { author: string; message: string; date: string }[];
@@ -30,7 +41,13 @@ async function main() {
   const raw = readFileSync(path.join(__dirname, 'seed-data.json'), 'utf-8');
   const data: SeedData = JSON.parse(raw);
 
-  console.log(`Seeding ${data.articles.length} articles, ${data.guestbookEntries.length} guestbook entries, ${data.photos.length} photos...`);
+  const contributorsRaw = readFileSync(path.join(__dirname, 'contributors.json'), 'utf-8');
+  const contributors: SeedContributor[] = JSON.parse(contributorsRaw);
+
+  console.log(
+    `Seeding ${data.articles.length} articles, ${contributors.length} contributors, ` +
+      `${data.guestbookEntries.length} guestbook entries, ${data.photos.length} photos...`,
+  );
 
   // Clear existing data (idempotent re-seeding)
   await prisma.codeBlock.deleteMany();
@@ -39,6 +56,7 @@ async function main() {
   await prisma.tag.deleteMany();
   await prisma.guestbookEntry.deleteMany();
   await prisma.photo.deleteMany();
+  await prisma.contributor.deleteMany();
 
   for (const article of data.articles) {
     await prisma.article.create({
@@ -69,6 +87,21 @@ async function main() {
               })),
             }
           : undefined,
+      },
+    });
+  }
+
+  for (const contributor of contributors) {
+    await prisma.contributor.create({
+      data: {
+        name: contributor.name,
+        username: contributor.username,
+        github: contributor.github,
+        bio: contributor.bio,
+        avatarUrl: contributor.avatarUrl,
+        contributions: contributor.contributions,
+        joined: new Date(contributor.joined),
+        expertise: JSON.stringify(contributor.expertise ?? []),
       },
     });
   }

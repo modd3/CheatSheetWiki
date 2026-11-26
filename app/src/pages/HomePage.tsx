@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { gsap } from 'gsap';
 import { useGSAP } from '@gsap/react';
 import LogoBlock from '../components/LogoBlock';
@@ -10,6 +11,7 @@ import Footer from '../components/Footer';
 import { useArticles, useGuestbook, usePhotos, useTags } from '../lib/hooks';
 import { createGuestbookEntry } from '../lib/api';
 import type { Article, Category } from '../lib/api';
+import { useSeo } from '../lib/seo';
 
 const categoryOrder: Category[] = ['software development', 'red team', 'blue team', 'bug bounty'];
 
@@ -123,6 +125,19 @@ export default function HomePage() {
   const { data: photos } = usePhotos();
   const { data: guestbookEntries, refetch: refetchGuestbook } = useGuestbook();
 
+  useSeo({
+    title: undefined,
+    description:
+      'Terminal-flavoured cheat sheets and field notes on software development, red teaming, blue teaming, bug bounty, and life.',
+    path: '/',
+    jsonLd: {
+      '@context': 'https://schema.org',
+      '@type': 'WebSite',
+      name: 'cheatsheet.wiki',
+      url: 'https://cheatsheet.wiki',
+    },
+  });
+
   const totalWords = articles?.reduce((acc, a) => acc + a.content.split(/\s+/).length, 0) ?? 0;
 
   useGSAP(() => {
@@ -199,6 +214,19 @@ export default function HomePage() {
                 {articlesLoading ? 'loading...' : 'updated: a few seconds ago'}
               </span>
             </div>
+            <div className="pt-2 flex items-center justify-end gap-2">
+              <Link to="/notes" className="hover:text-red-500 transition-colors">
+                notes
+              </Link>
+              <span>&middot;</span>
+              <Link to="/contributors" className="hover:text-red-500 transition-colors">
+                contributors
+              </Link>
+              <span>&middot;</span>
+              <Link to="/resume" className="hover:text-red-500 transition-colors">
+                resume
+              </Link>
+            </div>
           </div>
         </div>
 
@@ -229,12 +257,12 @@ export default function HomePage() {
               <ul className="space-y-2">
                 {(articles ?? []).slice(0, 5).map((a) => (
                   <li key={a.id}>
-                    <a
-                      href={`/article/${a.slug}`}
+                    <Link
+                      to={`/article/${a.slug}`}
                       className="block text-[13px] text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition-colors duration-150 leading-snug"
                     >
                       {a.title}
-                    </a>
+                    </Link>
                     <span className="font-mono text-[11px] text-[var(--muted-foreground)] opacity-60">{a.date}</span>
                   </li>
                 ))}
@@ -284,7 +312,12 @@ export default function HomePage() {
               </h3>
               <div className="flex flex-wrap gap-1.5">
                 {(tags ?? []).map((t) => (
-                  <TagBadge key={t.name} name={t.name} count={t.count} />
+                  <TagBadge
+                    key={t.name}
+                    name={t.name}
+                    count={t.count}
+                    to={`/notes?tag=${encodeURIComponent(t.name)}`}
+                  />
                 ))}
               </div>
             </div>

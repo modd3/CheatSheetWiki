@@ -63,3 +63,17 @@ model Photo {
   color     String
   createdAt DateTime @default(now())
 }
+
+model Contributor {
+  id            String   @id @default(cuid())
+  name          String
+  username      String   @unique
+  github        String   @default("")
+  bio           String   @default("")
+  avatarUrl     String?
+  contributions Int      @default(0)
+  joined        DateTime @default(now())
+  expertise     String   @default("[]")
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}

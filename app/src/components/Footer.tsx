@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import ThemeToggle from './ThemeToggle';
 
 export default function Footer() {
@@ -5,16 +6,29 @@ export default function Footer() {
     <footer className="border-t border-[var(--border)] py-8 mt-16">
       <div className="max-w-[1200px] mx-auto px-6 md:px-10 lg:px-20 flex flex-col sm:flex-row items-center justify-between gap-4">
         <span className="font-mono text-[11px] text-[var(--muted-foreground)]">
-          &copy; 2025 cheatsheet.wiki
+          &copy; {new Date().getFullYear()} cheatsheet.wiki
         </span>
         <nav className="flex items-center gap-2 font-mono text-[11px] text-[var(--muted-foreground)]">
-          <a href="#" className="hover:text-red-500 transition-colors">rss</a>
+          <Link to="/notes" className="hover:text-red-500 transition-colors">
+            notes
+          </Link>
           <span>&middot;</span>
-          <a href="#" className="hover:text-red-500 transition-colors">github</a>
+          <Link to="/contributors" className="hover:text-red-500 transition-colors">
+            contributors
+          </Link>
           <span>&middot;</span>
-          <a href="#" className="hover:text-red-500 transition-colors">twitter</a>
+          <a
+            href="https://github.com/cheatsheet-wiki"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="hover:text-red-500 transition-colors"
+          >
+            github
+          </a>
           <span>&middot;</span>
-          <a href="#" className="hover:text-red-500 transition-colors">mail</a>
+          <a href="/sitemap.xml" className="hover:text-red-500 transition-colors">
+            sitemap
+          </a>
         </nav>
         <ThemeToggle />
       </div>

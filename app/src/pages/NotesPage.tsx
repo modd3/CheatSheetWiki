@@ -1,46 +1,96 @@
-import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import LogoBlock from '../components/LogoBlock';
 import ArticleListRow from '../components/ArticleListRow';
 import CategoryTab from '../components/CategoryTab';
 import TagBadge from '../components/TagBadge';
 import ScrollReveal from '../components/ScrollReveal';
 import Footer from '../components/Footer';
-import { useArticles, useTags } from '../lib/hooks';
-import { categories, type Article, type Category } from '../lib/api';
-
-const categorySlugs: Record<string, Category | 'all'> = {
-  'all': 'all',
-  'dev': 'software development',
-  'red-team': 'red team',
-  'blue-team': 'blue team',
-  'bug-bounty': 'bug bounty',
-  'life': 'life',
-};
+import { useArticles, useNotesFeed, useTags } from '../lib/hooks';
+import { categories, type Article } from '../lib/api';
+import { categorySlugs, normalizeCategoryParam } from '../lib/categories';
+import { useSeo } from '../lib/seo';
 
 export default function NotesPage() {
-  const [activeFilter, setActiveFilter] = useState<string>('all');
-  const [searchQuery, setSearchQuery] = useState('');
-  const { data: articles, loading, error } = useArticles();
+  const [params, setParams] = useSearchParams();
+  const activeFilter = normalizeCategoryParam(params.get('category'));
+  const activeCategory = categorySlugs[activeFilter] ?? 'all';
+  const activeTag = params.get('tag') ?? '';
+  const query = params.get('q') ?? '';
+  const [searchInput, setSearchInput] = useState(query);
+
+  const updateParams = useCallback(
+    (updates: Record<string, string | null>) => {
+      const next = new URLSearchParams(params);
+      for (const [key, value] of Object.entries(updates)) {
+        if (value) next.set(key, value);
+        else next.delete(key);
+      }
+      setParams(next, { replace: true });
+    },
+    [params, setParams],
+  );
+
+  // Keep the input in sync when the URL changes (back/forward, links).
+  useEffect(() => {
+    setSearchInput(query);
+  }, [query]);
+
+  // Debounce typing into the URL so filters stay linkable.
+  useEffect(() => {
+    const trimmed = searchInput.trim();
+    if (trimmed === query) return;
+
+    const timer = window.setTimeout(() => {
+      updateParams({ q: trimmed || null });
+    }, 250);
+
+    return () => window.clearTimeout(timer);
+  }, [searchInput, query, updateParams]);
+
+  const { data: articles, loading, error } = useNotesFeed({
+    q: query || undefined,
+    category: activeCategory === 'all' ? undefined : activeCategory,
+    tag: activeTag || undefined,
+  });
+  const { data: allArticles } = useArticles();
   const { data: tags } = useTags();
 
-  const activeCategory = categorySlugs[activeFilter] || 'all';
-
-  const filteredArticles = (articles ?? []).filter((a) => {
-    const matchesCategory = activeCategory === 'all' || a.category === activeCategory;
-    const matchesSearch =
-      searchQuery === '' ||
-      a.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      a.tags.some((t) => t.toLowerCase().includes(searchQuery.toLowerCase()));
-    return matchesCategory && matchesSearch;
+  useSeo({
+    title: activeTag ? `#${activeTag} notes` : query ? `Search: ${query}` : 'Notes',
+    description:
+      'Browse every cheat sheet and field note by category, tag, or full-text search on cheatsheet.wiki.',
+    path: '/notes',
   });
 
-  const groupedArticles = categories.reduce<Record<string, Article[]>>((acc, cat) => {
-    acc[cat] = filteredArticles.filter((a) => a.category === cat);
-    return acc;
-  }, {});
+  const list = articles ?? [];
 
-  const totalWords = (articles ?? []).reduce((acc, a) => acc + a.content.split(/\s+/).length, 0);
+  const groupedArticles = useMemo(() => {
+    const source = articles ?? [];
+    return categories.reduce<Record<string, Article[]>>((acc, cat) => {
+      acc[cat] = source.filter((article) => article.category === cat);
+      return acc;
+    }, {});
+  }, [articles]);
+
+  const totalWords =
+    (allArticles ?? []).reduce((acc, article) => acc + article.content.split(/\s+/).length, 0) ?? 0;
+
+  const setCategory = (key: string) => {
+    updateParams({ category: key === 'all' ? null : key });
+  };
+
+  const toggleTag = (tag: string) => {
+    updateParams({ tag: activeTag === tag ? null : tag });
+  };
+
+  const clearFilters = () => {
+    setSearchInput('');
+    updateParams({ category: null, tag: null, q: null });
+  };
+
+  const hasFilters = Boolean(activeTag || query || activeFilter !== 'all');
+  const showGrouped = activeCategory === 'all' && !query;
 
   return (
     <div className="min-h-[100dvh] pb-20">
@@ -51,12 +101,15 @@ export default function NotesPage() {
           <h1 className="font-mono text-[22px] text-[var(--foreground)]">
             <span className="text-[var(--muted-foreground)]">$ </span>notes
           </h1>
-          <Link
-            to="/"
-            className="font-mono text-[11px] text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition-colors"
-          >
-            cd ~
-          </Link>
+          <div className="flex items-center gap-3 font-mono text-[11px] text-[var(--muted-foreground)]">
+            <Link to="/contributors" className="hover:text-[var(--foreground)] transition-colors">
+              contributors
+            </Link>
+            <span>&middot;</span>
+            <Link to="/" className="hover:text-[var(--foreground)] transition-colors">
+              cd ~
+            </Link>
+          </div>
         </div>
 
         {error && (
@@ -75,63 +128,117 @@ export default function NotesPage() {
                   key={key}
                   label={key}
                   active={activeFilter === key}
-                  onClick={() => setActiveFilter(key)}
+                  onClick={() => setCategory(key)}
                 />
               ))}
             </div>
 
             {/* Search bar */}
-            <div className="mb-6">
+            <div className="mb-4">
               <div className="flex items-center gap-2 px-3 py-2 border border-[var(--border)] rounded-lg bg-[var(--card)]">
                 <span className="font-mono text-sm text-[var(--muted-foreground)]">&gt;</span>
                 <input
                   type="text"
                   placeholder="search notes..."
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
+                  value={searchInput}
+                  onChange={(e) => setSearchInput(e.target.value)}
                   className="flex-1 bg-transparent font-mono text-sm text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] outline-none"
                 />
+                {searchInput && (
+                  <button
+                    type="button"
+                    onClick={() => setSearchInput('')}
+                    className="font-mono text-[11px] text-[var(--muted-foreground)] hover:text-red-500 transition-colors"
+                    aria-label="Clear search"
+                  >
+                    clear
+                  </button>
+                )}
               </div>
             </div>
+
+            {/* Active filters */}
+            {hasFilters && (
+              <div className="flex flex-wrap items-center gap-2 mb-6 font-mono text-[11px] text-[var(--muted-foreground)]">
+                <span>filters:</span>
+                {activeTag && (
+                  <TagBadge name={`#${activeTag}`} active onClick={() => toggleTag(activeTag)} />
+                )}
+                {query && (
+                  <button
+                    type="button"
+                    onClick={() => setSearchInput('')}
+                    className="px-2.5 py-1 rounded-full border border-[var(--border)] hover:border-red-500/40 hover:text-red-500 transition-colors"
+                  >
+                    q=&quot;{query}&quot; &times;
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={clearFilters}
+                  className="hover:text-red-500 transition-colors"
+                >
+                  clear all
+                </button>
+              </div>
+            )}
 
             {loading && (
               <p className="font-mono text-[13px] text-[var(--muted-foreground)]">loading notes...</p>
             )}
 
+            {!loading && list.length === 0 && (
+              <p className="font-mono text-[13px] text-[var(--muted-foreground)]">
+                no notes matched. try a different search or{' '}
+                <button
+                  type="button"
+                  onClick={clearFilters}
+                  className="text-red-500 hover:underline"
+                >
+                  clear filters
+                </button>
+                .
+              </p>
+            )}
+
             {/* Article list grouped by category */}
-            {!loading && activeCategory === 'all' ? (
-              categories.map((cat) => {
-                const catArticles = groupedArticles[cat];
-                if (!catArticles || catArticles.length === 0) return null;
-                return (
-                  <ScrollReveal key={cat}>
-                    <div className="mb-8">
-                      <div className="flex items-center gap-3 mb-2">
-                        <h2 className="font-mono text-[13px] text-[var(--muted-foreground)] bracket">
-                          {cat}
-                        </h2>
-                        <span className="font-mono text-[11px] text-[var(--muted-foreground)]">
-                          {catArticles.length}
-                        </span>
+            {!loading && showGrouped
+              ? categories.map((cat) => {
+                  const catArticles = groupedArticles[cat];
+                  if (!catArticles || catArticles.length === 0) return null;
+                  return (
+                    <ScrollReveal key={cat}>
+                      <div className="mb-8">
+                        <div className="flex items-center gap-3 mb-2">
+                          <h2 className="font-mono text-[13px] text-[var(--muted-foreground)] bracket">
+                            {cat}
+                          </h2>
+                          <span className="font-mono text-[11px] text-[var(--muted-foreground)]">
+                            {catArticles.length}
+                          </span>
+                        </div>
+                        <div className="border-t border-[var(--border)]">
+                          {catArticles.map((article) => (
+                            <ArticleListRow key={article.id} article={article} />
+                          ))}
+                        </div>
                       </div>
-                      <div className="border-t border-[var(--border)]">
-                        {catArticles.map((a) => (
-                          <ArticleListRow key={a.id} article={a} />
-                        ))}
-                      </div>
+                    </ScrollReveal>
+                  );
+                })
+              : !loading &&
+                list.length > 0 && (
+                  <ScrollReveal>
+                    <div className="mb-2 font-mono text-[11px] text-[var(--muted-foreground)]">
+                      {list.length} result{list.length === 1 ? '' : 's'}
+                    </div>
+                    <div className="border-t border-[var(--border)]">
+                      {list.map((article) => (
+                        <ArticleListRow key={article.id} article={article} />
+                      ))}
                     </div>
                   </ScrollReveal>
-                );
-              })
-            ) : !loading ? (
-              <ScrollReveal>
-                <div className="border-t border-[var(--border)]">
-                  {filteredArticles.map((a) => (
-                    <ArticleListRow key={a.id} article={a} />
-                  ))}
-                </div>
-              </ScrollReveal>
-            ) : null}
+                )}
           </div>
 
           {/* Right sidebar - desktop */}
@@ -140,8 +247,15 @@ export default function NotesPage() {
             <div>
               <h3 className="font-mono text-[13px] text-[var(--foreground)] mb-3">Stats</h3>
               <div className="space-y-1 font-mono text-[11px] text-[var(--muted-foreground)]">
-                <div><span className="text-[var(--foreground)]">{articles?.length ?? 0}</span> articles</div>
-                <div><span className="text-[var(--foreground)]">{totalWords.toLocaleString()}</span> words</div>
+                <div>
+                  <span className="text-[var(--foreground)]">{allArticles?.length ?? 0}</span> articles
+                </div>
+                <div>
+                  <span className="text-[var(--foreground)]">{totalWords.toLocaleString()}</span> words
+                </div>
+                <div>
+                  <span className="text-[var(--foreground)]">{tags?.length ?? 0}</span> tags
+                </div>
               </div>
             </div>
 
@@ -149,8 +263,14 @@ export default function NotesPage() {
             <div>
               <h3 className="font-mono text-[13px] text-[var(--foreground)] mb-3">Filter Tags</h3>
               <div className="flex flex-wrap gap-1.5">
-                {(tags ?? []).slice(0, 12).map((t) => (
-                  <TagBadge key={t.name} name={t.name} count={t.count} />
+                {(tags ?? []).map((tag) => (
+                  <TagBadge
+                    key={tag.name}
+                    name={tag.name}
+                    count={tag.count}
+                    active={activeTag === tag.name}
+                    onClick={() => toggleTag(tag.name)}
+                  />
                 ))}
               </div>
             </div>

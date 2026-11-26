@@ -7,6 +7,7 @@ import HomePage from './pages/HomePage';
 import NotesPage from './pages/NotesPage';
 import ResumePage from './pages/ResumePage';
 import ArticlePage from './pages/ArticlePage';
+import ContributorsPage from './pages/ContributorsPage';
 import AdminPage from './pages/AdminPage';
 import CommandPalette from './components/CommandPalette';
 
@@ -22,6 +23,7 @@ function App() {
                 <Route path="/notes" element={<NotesPage />} />
                 <Route path="/resume" element={<ResumePage />} />
                 <Route path="/article/:slug" element={<ArticlePage />} />
+                <Route path="/contributors" element={<ContributorsPage />} />
                 <Route path="/admin" element={<AdminPage />} />
               </Routes>
             </AnimatePresence>
