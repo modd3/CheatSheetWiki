@@ -3,11 +3,12 @@ import { prisma } from '../prisma.js';
 import { articleCreateSchema, articleUpdateSchema } from '../schemas.js';
 import { articleInclude, serializeArticle } from '../lib/serialize.js';
 import { deleteArticleDocument, toArticleDocument, upsertArticleDocument } from '../lib/meili.js';
+import { asyncHandler } from '../lib/asyncHandler.js';
 
 const router = Router();
 
 // GET /api/articles?category=&tag=&popular=true
-router.get('/', async (req, res) => {
+router.get('/', asyncHandler(async (req, res) => {
   const { category, tag } = req.query;
 
   const articles = await prisma.article.findMany({
@@ -20,10 +21,10 @@ router.get('/', async (req, res) => {
   });
 
   res.json(articles.map(serializeArticle));
-});
+}));
 
 // GET /api/articles/:slug
-router.get('/:slug', async (req, res) => {
+router.get('/:slug', asyncHandler(async (req, res) => {
   const article = await prisma.article.findUnique({
     where: { slug: req.params.slug },
     include: articleInclude,
@@ -34,10 +35,10 @@ router.get('/:slug', async (req, res) => {
   }
 
   res.json(serializeArticle(article));
-});
+}));
 
 // POST /api/articles
-router.post('/', async (req, res) => {
+router.post('/', asyncHandler(async (req, res) => {
   const parsed = articleCreateSchema.safeParse(req.body);
   if (!parsed.success) {
     return res.status(400).json({ error: parsed.error.flatten() });
@@ -67,10 +68,10 @@ router.post('/', async (req, res) => {
   void upsertArticleDocument(toArticleDocument(article));
 
   res.status(201).json(serializeArticle(article));
-});
+}));
 
 // PUT /api/articles/:slug
-router.put('/:slug', async (req, res) => {
+router.put('/:slug', asyncHandler(async (req, res) => {
   const parsed = articleUpdateSchema.safeParse(req.body);
   if (!parsed.success) {
     return res.status(400).json({ error: parsed.error.flatten() });
@@ -114,10 +115,10 @@ router.put('/:slug', async (req, res) => {
   void upsertArticleDocument(toArticleDocument(article));
 
   res.json(serializeArticle(article));
-});
+}));
 
 // DELETE /api/articles/:slug
-router.delete('/:slug', async (req, res) => {
+router.delete('/:slug', asyncHandler(async (req, res) => {
   const existing = await prisma.article.findUnique({ where: { slug: req.params.slug } });
   if (!existing) {
     return res.status(404).json({ error: 'Article not found' });
@@ -125,6 +126,6 @@ router.delete('/:slug', async (req, res) => {
   await prisma.article.delete({ where: { id: existing.id } });
   void deleteArticleDocument(existing.id);
   res.status(204).send();
-});
+}));
 
 export default router;
