@@ -17,8 +17,8 @@ CheatSheetWiki/
   `lib/hooks.ts` provides `useArticles`, `useArticle`, `useTags`, `useGuestbook`,
   `usePhotos` for data loading with loading/error states. Pages fetch instead of
   importing static arrays.
-- **New `/admin` route**: create/edit/delete articles and photos, delete guestbook
-  entries. **No authentication yet** — see "Before you deploy" below.
+- **New `/admin` route**: manage articles, photos, and guestbook entries after
+  authenticating with the server-side admin token.
 - The homepage guestbook widget now has a real form that POSTs to the API, so
   visitors can actually sign it.
 
@@ -34,7 +34,7 @@ script loads into the database — so you don't lose any content.
 cd server
 npm install
 cp .env.example .env          # defaults are fine for local dev
-npx prisma migrate dev --name init
+npm run prisma:migrate
 npm run seed                  # loads your original content into the DB
 npm run dev                   # http://localhost:4000
 ```
@@ -49,7 +49,8 @@ npm run dev                   # http://localhost:5173
 ```
 
 Visit `http://localhost:5173` for the site, `/notes` for the list view,
-`/article/:slug` for a post, and `/admin` to manage content.
+`/article/:slug` for a post, and `/admin` to manage content. The local API admin
+token is configured in `server/.env`.
 
 ## API reference
 
@@ -81,17 +82,52 @@ Article payload shape (`POST`/`PUT`):
 Valid `category` values: `software development`, `red team`, `blue team`,
 `bug bounty`, `life`.
 
-## Before you deploy
+## Deployment
 
-1. **Add auth to `/admin` and to the write endpoints.** Right now anyone who
-   finds `/admin` (or hits the API directly) can create/edit/delete articles
-   and photos, and delete guestbook entries. The `POST /guestbook` endpoint is
-   meant to stay public (it's the point of a guestbook); everything else should
-   be locked down before this goes on the open internet. A simple approach:
-   an API key or session-based admin login checked in Express middleware,
-   applied to all routes except `GET` and `POST /guestbook`.
-2. **Swap SQLite for Postgres if you want multi-instance deploys.** Changing
-   `provider = "sqlite"` to `"postgresql"` in `schema.prisma` and pointing
-   `DATABASE_URL` at a real Postgres instance (e.g. Neon, Supabase, or your own)
-   is the only change needed — the rest of the code is provider-agnostic.
-3. **Rate-limit the public guestbook POST** so it can't be spammed.
+The app and API are built and deployed separately. The frontend is a static Vite
+site; the API is a Node service. Configure these backend environment variables:
+
+| Variable | Production value |
+|---|---|
+| `DATABASE_URL` | SQLite URL on a persistent disk, e.g. `file:/data/cheatsheet.db` |
+| `API_ADMIN_TOKEN` | Unique secret of at least 32 characters; generate with `openssl rand -base64 48` |
+| `CORS_ORIGIN` | Exact frontend origin(s), comma-separated when using multiple domains |
+| `PORT` | Use the port supplied by the hosting platform |
+| `TRUST_PROXY_HOPS` | Number of trusted reverse proxies in front of the API (usually `1` on a PaaS, otherwise `0`) |
+| `NODE_ENV` | `production` |
+
+Build and run the backend from `server/`:
+
+```bash
+npm ci
+npm run build
+npm run prisma:deploy
+npm start
+```
+
+Run `npm run seed` once if deploying the bundled starter content. Mount a
+persistent disk at the path used by `DATABASE_URL` before starting the API:
+SQLite data is lost when stored on an ephemeral filesystem and supports only a
+single API instance. For multiple API instances, use a managed database and
+configure Prisma for that provider before deployment.
+Create and commit a Prisma migration whenever the schema changes; the deployment
+command applies committed migrations and does not modify the schema automatically.
+
+Build the frontend from `app/`, setting `VITE_API_URL` at build time to
+`https://your-api.example.com/api` (or omit it when the frontend host proxies
+`/api` to the backend):
+
+```bash
+npm ci
+npm run build
+```
+
+Configure the static host to serve `index.html` for client-side routes such as
+`/notes`, `/article/:slug`, and `/admin`.
+
+The admin page asks for the API token; it is held in the browser's session
+storage and sent only as a bearer token. Serve the site and API over HTTPS.
+Every API write requires the token except public `POST /api/guestbook`; guestbook
+submissions are limited to five per IP per minute per API process. Configure
+`TRUST_PROXY_HOPS` correctly for your host so rate limiting sees client IPs.
+The health check at `/api/health` verifies database connectivity.

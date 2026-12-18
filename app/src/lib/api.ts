@@ -1,5 +1,6 @@
-// API base URL. Set VITE_API_URL in .env for production; defaults to local dev server.
-const API_BASE = import.meta.env.VITE_API_URL ?? 'http://localhost:4000/api';
+// Set VITE_API_URL for a separate API host; production otherwise uses same-origin /api.
+const API_BASE = import.meta.env.VITE_API_URL ?? (import.meta.env.DEV ? 'http://localhost:4000/api' : '/api');
+const ADMIN_TOKEN_KEY = 'cheatsheet.wiki.admin-token';
 
 export type Category = 'software development' | 'red team' | 'blue team' | 'bug bounty' | 'life';
 
@@ -83,10 +84,17 @@ class ApiError extends Error {
   }
 }
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
+async function request<T>(path: string, init?: RequestInit, token?: string): Promise<T> {
+  const headers = new Headers(init?.headers);
+  if (!headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
+  const adminToken =
+    token ??
+    (typeof window !== 'undefined' ? window.sessionStorage.getItem(ADMIN_TOKEN_KEY) ?? undefined : undefined);
+  if (adminToken) headers.set('Authorization', `Bearer ${adminToken}`);
+
   const res = await fetch(`${API_BASE}${path}`, {
-    headers: { 'Content-Type': 'application/json' },
     ...init,
+    headers,
   });
 
   if (!res.ok) {
@@ -106,6 +114,20 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     return undefined as T;
   }
   return res.json();
+}
+
+export function getAdminToken(): string | null {
+  return typeof window === 'undefined' ? null : window.sessionStorage.getItem(ADMIN_TOKEN_KEY);
+}
+
+export function storeAdminToken(token: string | null): void {
+  if (typeof window === 'undefined') return;
+  if (token) window.sessionStorage.setItem(ADMIN_TOKEN_KEY, token);
+  else window.sessionStorage.removeItem(ADMIN_TOKEN_KEY);
+}
+
+export function authenticateAdmin(token: string): Promise<{ authenticated: boolean }> {
+  return request<{ authenticated: boolean }>('/admin/session', { method: 'POST' }, token);
 }
 
 // ---- Articles ----

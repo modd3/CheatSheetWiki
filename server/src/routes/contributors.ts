@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { prisma } from '../prisma.js';
+import { asyncHandler } from '../lib/asyncHandler.js';
 
 const router = Router();
 
@@ -31,15 +32,15 @@ function serializeContributor(contributor: any) {
 }
 
 // GET /api/contributors
-router.get('/', async (_req, res) => {
+router.get('/', asyncHandler(async (_req, res) => {
   const contributors = await prisma.contributor.findMany({
     orderBy: [{ contributions: 'desc' }, { joined: 'asc' }],
   });
   res.json(contributors.map(serializeContributor));
-});
+}));
 
 // GET /api/contributors/:username
-router.get('/:username', async (req, res) => {
+router.get('/:username', asyncHandler(async (req, res) => {
   const contributor = await prisma.contributor.findUnique({
     where: { username: req.params.username },
   });
@@ -49,6 +50,6 @@ router.get('/:username', async (req, res) => {
   }
 
   res.json(serializeContributor(contributor));
-});
+}));
 
 export default router;

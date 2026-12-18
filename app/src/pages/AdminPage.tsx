@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import LogoBlock from '../components/LogoBlock';
 import { useArticles, useGuestbook, usePhotos, useTags } from '../lib/hooks';
 import {
+  authenticateAdmin,
   categories,
   createArticle,
   updateArticle,
@@ -11,6 +12,8 @@ import {
   updatePhoto,
   deletePhoto,
   deleteGuestbookEntry,
+  getAdminToken,
+  storeAdminToken,
 } from '../lib/api';
 import type { Article, ArticleInput, Category, Photo } from '../lib/api';
 
@@ -538,6 +541,31 @@ function TagsAdmin() {
 
 export default function AdminPage() {
   const [tab, setTab] = useState<Tab>('articles');
+  const [adminToken, setAdminToken] = useState<string | null>(() => getAdminToken());
+  const [tokenInput, setTokenInput] = useState('');
+  const [authError, setAuthError] = useState<string | null>(null);
+  const [authenticating, setAuthenticating] = useState(false);
+
+  const handleLogin = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setAuthenticating(true);
+    setAuthError(null);
+    try {
+      await authenticateAdmin(tokenInput);
+      storeAdminToken(tokenInput);
+      setAdminToken(tokenInput);
+      setTokenInput('');
+    } catch (error) {
+      setAuthError(error instanceof Error ? error.message : 'Authentication failed');
+    } finally {
+      setAuthenticating(false);
+    }
+  };
+
+  const handleLogout = () => {
+    storeAdminToken(null);
+    setAdminToken(null);
+  };
 
   const tabs: { id: Tab; label: string }[] = [
     { id: 'articles', label: 'articles' },
@@ -563,29 +591,55 @@ export default function AdminPage() {
           <span className="text-[var(--muted-foreground)]">$ </span>admin
         </h1>
         <p className="font-mono text-[11px] text-[var(--muted-foreground)] mb-6">
-          No authentication yet — this route is open. Add auth before deploying publicly.
+          Admin access is protected by the server API token.
         </p>
 
-        <div className="flex gap-2 mb-8 border-b border-[var(--border)] pb-3">
-          {tabs.map((t) => (
-            <button
-              key={t.id}
-              onClick={() => setTab(t.id)}
-              className={`font-mono text-[12px] px-3 py-1.5 rounded-md transition-colors ${
-                tab === t.id
-                  ? 'bg-red-500/10 text-red-500'
-                  : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)]'
-              }`}
-            >
-              {t.label}
-            </button>
-          ))}
-        </div>
+        {adminToken ? (
+          <>
+            <div className="flex justify-end mb-4">
+              <button className={buttonClass} onClick={handleLogout}>log out</button>
+            </div>
+            <div className="flex gap-2 mb-8 border-b border-[var(--border)] pb-3">
+              {tabs.map((t) => (
+                <button
+                  key={t.id}
+                  onClick={() => setTab(t.id)}
+                  className={`font-mono text-[12px] px-3 py-1.5 rounded-md transition-colors ${
+                    tab === t.id
+                      ? 'bg-red-500/10 text-red-500'
+                      : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)]'
+                  }`}
+                >
+                  {t.label}
+                </button>
+              ))}
+            </div>
 
-        {tab === 'articles' && <ArticlesAdmin />}
-        {tab === 'photos' && <PhotosAdmin />}
-        {tab === 'guestbook' && <GuestbookAdmin />}
-        {tab === 'tags' && <TagsAdmin />}
+            {tab === 'articles' && <ArticlesAdmin />}
+            {tab === 'photos' && <PhotosAdmin />}
+            {tab === 'guestbook' && <GuestbookAdmin />}
+            {tab === 'tags' && <TagsAdmin />}
+          </>
+        ) : (
+          <form onSubmit={handleLogin} className="max-w-md space-y-3">
+            <label className="font-mono text-[11px] text-[var(--muted-foreground)] block" htmlFor="admin-token">
+              admin API token
+            </label>
+            <input
+              id="admin-token"
+              className={inputClass}
+              type="password"
+              autoComplete="current-password"
+              value={tokenInput}
+              onChange={(event) => setTokenInput(event.target.value)}
+              required
+            />
+            {authError && <p className="font-mono text-[11px] text-red-500">{authError}</p>}
+            <button type="submit" className={buttonClass} disabled={authenticating}>
+              {authenticating ? 'checking...' : 'log in'}
+            </button>
+          </form>
+        )}
       </div>
     </div>
   );
