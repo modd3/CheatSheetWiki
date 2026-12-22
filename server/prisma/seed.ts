@@ -29,6 +29,7 @@ interface SeedContributor {
   contributions: number;
   joined: string;
   expertise?: string[];
+  role?: string;
 }
 
 interface SeedData {
@@ -50,6 +51,8 @@ async function main() {
   );
 
   // Clear existing data (idempotent re-seeding)
+  await prisma.contributorSession.deleteMany();
+  await prisma.submission.deleteMany();
   await prisma.codeBlock.deleteMany();
   await prisma.articleTag.deleteMany();
   await prisma.article.deleteMany();
@@ -57,6 +60,25 @@ async function main() {
   await prisma.guestbookEntry.deleteMany();
   await prisma.photo.deleteMany();
   await prisma.contributor.deleteMany();
+
+  let founderId: string | undefined;
+
+  for (const contributor of contributors) {
+    const created = await prisma.contributor.create({
+      data: {
+        name: contributor.name,
+        username: contributor.username,
+        github: contributor.github,
+        bio: contributor.bio,
+        avatarUrl: contributor.avatarUrl,
+        contributions: contributor.contributions,
+        joined: new Date(contributor.joined),
+        expertise: JSON.stringify(contributor.expertise ?? []),
+        role: contributor.role ?? (contributor.username === 'founder' ? 'admin' : 'contributor'),
+      },
+    });
+    if (contributor.username === 'founder' || !founderId) founderId = created.id;
+  }
 
   for (const article of data.articles) {
     await prisma.article.create({
@@ -68,6 +90,7 @@ async function main() {
         readingTime: article.readingTime,
         description: article.description,
         content: article.content,
+        authorId: founderId,
         tags: {
           create: article.tags.map((tagName) => ({
             tag: {
@@ -87,21 +110,6 @@ async function main() {
               })),
             }
           : undefined,
-      },
-    });
-  }
-
-  for (const contributor of contributors) {
-    await prisma.contributor.create({
-      data: {
-        name: contributor.name,
-        username: contributor.username,
-        github: contributor.github,
-        bio: contributor.bio,
-        avatarUrl: contributor.avatarUrl,
-        contributions: contributor.contributions,
-        joined: new Date(contributor.joined),
-        expertise: JSON.stringify(contributor.expertise ?? []),
       },
     });
   }

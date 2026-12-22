@@ -1,6 +1,15 @@
 import { useCallback, useEffect, useState } from 'react';
 import * as api from './api';
-import type { Article, Category, Contributor, GuestbookEntry, Photo, SearchParams, TagCount } from './api';
+import type {
+  Article,
+  Category,
+  Contributor,
+  GuestbookEntry,
+  Photo,
+  SearchParams,
+  Submission,
+  TagCount,
+} from './api';
 
 interface FetchState<T> {
   data: T | null;
@@ -62,7 +71,11 @@ export function useArticles(params?: { category?: Category; tag?: string }) {
 }
 
 export function useArticle(slug: string | undefined) {
-  return useFetcher<Article>(() => api.getArticleBySlug(slug ?? ''), [slug]);
+  return useFetcher<Article>(
+    () => (slug ? api.getArticleBySlug(slug) : Promise.reject(new Error('Missing article slug'))),
+    [slug],
+    Boolean(slug),
+  );
 }
 
 /** Articles for the notes page: full-text search when `q` is present. */
@@ -100,4 +113,12 @@ export function useGuestbook() {
 
 export function usePhotos() {
   return useFetcher<Photo[]>(() => api.getPhotos(), []);
+}
+
+export function useMySubmissions(enabled = true) {
+  return useFetcher<Submission[]>(() => api.getMySubmissions(), [], enabled);
+}
+
+export function useAllSubmissions(enabled = true) {
+  return useFetcher<Submission[]>(() => api.getAllSubmissions(), [], enabled);
 }

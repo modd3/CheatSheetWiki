@@ -105,6 +105,10 @@ export default function NotesPage() {
             <span className="text-[var(--muted-foreground)]">$ </span>notes
           </h1>
           <div className="flex items-center gap-3 font-mono text-[11px] text-[var(--muted-foreground)]">
+            <Link to="/contribute" className="hover:text-red-500 transition-colors">
+              contribute
+            </Link>
+            <span>&middot;</span>
             <Link to="/contributors" className="hover:text-[var(--foreground)] transition-colors">
               contributors
             </Link>

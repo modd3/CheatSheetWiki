@@ -5,7 +5,7 @@ interface Bucket {
   resetAt: number;
 }
 
-export function createRateLimit(options: { limit: number; windowMs: number }): RequestHandler {
+export function createRateLimit(options: { limit: number; windowMs: number; message?: string }): RequestHandler {
   const buckets = new Map<string, Bucket>();
   let requestsSinceCleanup = 0;
 
@@ -38,7 +38,9 @@ export function createRateLimit(options: { limit: number; windowMs: number }): R
 
     if (bucket.count >= options.limit) {
       res.setHeader('Retry-After', String(Math.max(1, Math.ceil((bucket.resetAt - now) / 1000))));
-      res.status(429).json({ error: 'Too many guestbook submissions. Please try again later.' });
+      res.status(429).json({
+        error: options.message ?? 'Too many guestbook submissions. Please try again later.',
+      });
       return;
     }
 

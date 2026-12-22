@@ -1,5 +1,3 @@
-import type { ReactNode } from 'react';
-
 /**
  * Subtly animated wave strip that sits behind a header.
  * Place it inside a `relative` header container, absolutely positioned at the bottom.

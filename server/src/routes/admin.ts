@@ -1,10 +1,10 @@
 import { Router } from 'express';
-import { requireAdmin } from '../lib/adminAuth.js';
+import { requireMaintainer, getViewer } from '../lib/auth.js';
 
 const router = Router();
 
-router.post('/session', requireAdmin, (_req, res) => {
-  res.json({ authenticated: true });
+router.post('/session', requireMaintainer, (_req, res) => {
+  res.json({ authenticated: true, user: getViewer(res) });
 });
 
 export default router;

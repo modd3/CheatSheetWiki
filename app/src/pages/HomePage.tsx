@@ -38,7 +38,7 @@ function CategorySection({ category, articles }: { category: Category; articles:
 
   return (
     <ScrollReveal>
-      <section className="mb-10">
+      <section className={`mb-10 ${sectionClass[category]}`}>
         <div className="flex items-center gap-3 mb-4">
           <h2 className="font-mono text-[13px] text-[var(--muted-foreground)] bracket">
             {categoryDisplayName(category)}
@@ -108,7 +108,7 @@ function GuestbookForm({ onPosted }: { onPosted: () => void }) {
         className="w-full bg-transparent border border-[var(--border)] rounded-md px-2 py-1.5 font-mono text-[11px] text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] outline-none focus:border-red-500/50"
       />
       <textarea
-        placeholder="leave a message..."
+        placeholder="leave a greeting or quick feedback..."
         value={message}
         onChange={(e) => setMessage(e.target.value)}
         maxLength={1000}
@@ -208,7 +208,7 @@ export default function HomePage() {
           <HeaderWave />
 
           {/* Metadata cluster */}
-          <div className="font-mono text-[11px] text-right space-y-0.5">
+          <div className="font-mono text-[11px] text-right space-y-0.5 mx-4">
             <div>
               <span className="text-[var(--foreground)]">
                 <NumberFlowStat value={articles?.length ?? 0} />
@@ -226,7 +226,11 @@ export default function HomePage() {
                 {articlesLoading ? 'loading...' : 'updated: a few seconds ago'}
               </span>
             </div>
-            <div className="pt-2 flex items-center justify-end gap-2">
+            <div className="pt-2 flex flex-wrap items-center justify-end gap-2">
+              <Link to="/contribute" className="hover:text-red-500 transition-colors">
+                contribute
+              </Link>
+              <span>&middot;</span>
               <Link to="/notes" className="hover:text-red-500 transition-colors">
                 notes
               </Link>
@@ -303,9 +307,24 @@ export default function HomePage() {
 
             {/* Guestbook */}
             <div>
-              <h3 className="font-mono text-[13px] text-[var(--foreground)] mb-3">
-                <span className="text-[var(--muted-foreground)] mr-1">*</span>Guestbook
-              </h3>
+              <div className="flex items-center justify-between gap-2 mb-1">
+                <h3 className="font-mono text-[13px] text-[var(--foreground)]">
+                  <span className="text-[var(--muted-foreground)] mr-1">*</span>Guestbook
+                </h3>
+                <Link
+                  to="/contribute"
+                  className="font-mono text-[10px] text-[var(--muted-foreground)] hover:text-red-500 transition-colors"
+                >
+                  write an article →
+                </Link>
+              </div>
+              <p className="font-mono text-[10px] text-[var(--muted-foreground)] mb-3 leading-relaxed">
+                Public greetings and quick feedback. Article submissions go through{' '}
+                <Link to="/contribute" className="text-red-500 hover:underline">
+                  contribute
+                </Link>
+                .
+              </p>
               <div className="space-y-2">
                 {(guestbookEntries ?? []).map((entry) => (
                   <div key={entry.id} className="text-[11px]">

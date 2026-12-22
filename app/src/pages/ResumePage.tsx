@@ -2,11 +2,12 @@ import LogoBlock from '../components/LogoBlock';
 import ThemeToggle from '../components/ThemeToggle';
 import Footer from '../components/Footer';
 import { useSeo } from '../lib/seo';
+import HeaderWave from '@/components/HeaderWave';
 
 export default function ResumePage() {
   useSeo({
     title: 'Resume',
-    description: 'Alex Chen — software engineer. Resume, experience, and selected work.',
+    description: 'Mohamed Juma — software engineer. Resume, experience, and selected work.',
     path: '/resume',
     type: 'profile',
   });
@@ -21,19 +22,20 @@ export default function ResumePage() {
             <span className="text-[var(--muted-foreground)]">$ </span>resume
           </h1>
           <ThemeToggle />
+          <HeaderWave/>
         </div>
 
         {/* Name and Title */}
         <div className="mb-10">
-          <h2 className="font-mono text-[28px] font-medium text-[var(--foreground)]">Alex Chen</h2>
+          <h2 className="font-mono text-[28px] font-medium text-[var(--foreground)]">Mohamed Juma</h2>
           <p className="text-[13px] text-slate-600 mt-1">Software Engineer</p>
           <p className="font-mono text-[11px] text-slate-500 mt-2">
-            San Francisco, CA &middot;{' '}
-            <a href="#" className="text-red-500 hover:underline">github</a>
+            Nairobi, KE &middot;{' '}
+            <a href="https://github.com/modd3" className="text-red-500 hover:underline">github</a>
             {' '}&middot;{' '}
             <a href="#" className="text-red-500 hover:underline">linkedin</a>
             {' '}&middot;{' '}
-            <a href="#" className="text-red-500 hover:underline">alex@cheatsheet.wiki</a>
+            <a href="#" className="text-red-500 hover:underline">modd3@cheatsheet.wiki</a>
           </p>
         </div>
 
@@ -71,7 +73,7 @@ export default function ResumePage() {
                 <h4 className="font-mono text-[13px] font-medium text-[var(--foreground)]">Full-Stack Developer</h4>
                 <span className="font-mono text-[11px] text-slate-500">2020 — 2023</span>
               </div>
-              <p className="text-[13px] text-slate-600 mb-2">StartupXYZ</p>
+              <p className="text-[13px] text-slate-600 mb-2">The Trak Project</p>
               <ul className="space-y-1.5 text-[13px] text-slate-600 leading-relaxed">
                 <li className="flex gap-2">
                   <span className="text-slate-400 flex-shrink-0">—</span>

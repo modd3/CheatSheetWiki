@@ -3,7 +3,7 @@ import { useParams, Link } from 'react-router-dom';
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { useGSAP } from '@gsap/react';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronLeft, ChevronRight, PenLine } from 'lucide-react';
 import LogoBlock from '../components/LogoBlock';
 import ThemeToggle from '../components/ThemeToggle';
 import HeaderWave from '../components/HeaderWave';
@@ -84,7 +84,9 @@ export default function ArticlePage() {
           datePublished: article.date,
           dateModified: article.date,
           keywords: article.tags.join(', '),
-          author: { '@type': 'Organization', name: 'cheatsheet.wiki' },
+          author: article.author
+            ? { '@type': 'Person', name: article.author.name, url: `${SITE_URL}/contributors` }
+            : { '@type': 'Organization', name: 'cheatsheet.wiki' },
           publisher: { '@type': 'Organization', name: 'cheatsheet.wiki' },
           mainEntityOfPage: `${SITE_URL}/article/${article.slug}`,
         }
@@ -179,6 +181,12 @@ export default function ArticlePage() {
           <LogoBlock />
           <div className="flex items-center gap-4">
             <Link
+              to="/contribute"
+              className="font-mono text-[11px] text-[var(--muted-foreground)] hover:text-red-500 transition-colors"
+            >
+              contribute
+            </Link>
+            <Link
               to="/notes"
               className="font-mono text-[11px] text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition-colors"
             >
@@ -244,12 +252,27 @@ export default function ArticlePage() {
               <h1 className="font-mono text-[22px] text-[var(--heading)] mt-3 leading-tight">
                 {article.title}
               </h1>
-              <div className="flex items-center gap-2 mt-3 font-mono text-[11px] text-[var(--muted-foreground)]">
+              <div className="flex flex-wrap items-center gap-2 mt-3 font-mono text-[11px] text-[var(--muted-foreground)]">
                 <span>{article.date}</span>
                 <span>&middot;</span>
                 <span>{article.readingTime}</span>
                 <span>&middot;</span>
-                <span>cheatsheet.wiki</span>
+                {article.author ? (
+                  <Link
+                    to="/contributors"
+                    className="hover:text-red-500 transition-colors"
+                  >
+                    by {article.author.name}
+                  </Link>
+                ) : (
+                  <span>cheatsheet.wiki</span>
+                )}
+                {article.lastEditor && article.lastEditor.id !== article.author?.id && (
+                  <>
+                    <span>&middot;</span>
+                    <span>edited by {article.lastEditor.name}</span>
+                  </>
+                )}
               </div>
               <p className="text-[13px] text-[var(--muted-foreground)] mt-3 leading-relaxed">
                 {article.description}
@@ -288,6 +311,24 @@ export default function ArticlePage() {
                 >
                   {copied ? 'copied ✓' : 'copy link'}
                 </button>
+              </div>
+
+              {/* Contribution callout */}
+              <div className="panel-soft p-4 mb-8 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <p className="font-mono text-[12px] text-[var(--foreground)]">
+                    found a mistake or have a better example?
+                  </p>
+                  <p className="text-[12px] text-[var(--muted-foreground)] mt-1">
+                    Submit a correction for review. Approved edits update this note and credit you.
+                  </p>
+                </div>
+                <Link
+                  to={`/contribute/edit/${article.slug}`}
+                  className="btn flex-shrink-0"
+                >
+                  <PenLine size={12} /> suggest an edit
+                </Link>
               </div>
 
               {/* Prev/Next navigation */}

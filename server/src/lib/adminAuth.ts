@@ -1,21 +1,24 @@
-import { timingSafeEqual } from 'node:crypto';
 import type { RequestHandler } from 'express';
+import { isValidAdminToken, isMaintainer, resolveViewer } from './auth.js';
 
-export function isValidAdminToken(candidate: string | undefined, expected: string): boolean {
-  if (!candidate) return false;
-  const provided = Buffer.from(candidate);
-  const configured = Buffer.from(expected);
-  return provided.length === configured.length && timingSafeEqual(provided, configured);
-}
+export { isValidAdminToken };
 
+/**
+ * Protects content-management endpoints. Accepts either the break-glass
+ * API_ADMIN_TOKEN or a signed-in contributor account with reviewer/admin role.
+ */
 export const requireAdmin: RequestHandler = (req, res, next) => {
-  const expected = process.env.API_ADMIN_TOKEN;
-  const authorization = req.get('authorization') ?? '';
-  const candidate = authorization.startsWith('Bearer ') ? authorization.slice(7) : undefined;
-
-  if (expected && isValidAdminToken(candidate, expected)) {
-    next();
-    return;
-  }
-  res.status(401).json({ error: 'Admin authentication required' });
+  void (async () => {
+    try {
+      const viewer = await resolveViewer(req);
+      if (viewer && isMaintainer(viewer)) {
+        res.locals.viewer = viewer;
+        next();
+        return;
+      }
+      res.status(401).json({ error: 'Admin authentication required' });
+    } catch (error) {
+      next(error);
+    }
+  })();
 };

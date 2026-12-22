@@ -4,8 +4,9 @@ import LogoBlock from '../components/LogoBlock';
 import Footer from '../components/Footer';
 import { useContributors } from '../lib/hooks';
 import { useSeo, SITE_URL } from '../lib/seo';
+import HeaderWave from '@/components/HeaderWave';
 
-const GITHUB_URL = 'https://github.com/cheatsheet-wiki';
+const GITHUB_URL = 'https://github.com/modd3/CheatSheetWiki';
 
 function initials(name: string): string {
   return name
@@ -37,12 +38,16 @@ export default function ContributorsPage() {
     <div className="min-h-[100dvh] pb-20">
       <div className="max-w-[1000px] mx-auto px-6 md:px-10 lg:px-20 pt-10">
         {/* Header */}
-        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-10">
+        <div className="relative flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-10">
           <LogoBlock />
-          <h1 className="font-mono text-[22px] text-[var(--foreground)]">
+          <h1 className="font-mono text-[22px] text-[var(--heading)]">
             <span className="text-[var(--muted-foreground)]">$ </span>contributors
           </h1>
           <div className="flex items-center gap-3 font-mono text-[11px] text-[var(--muted-foreground)]">
+            <Link to="/contribute" className="hover:text-red-500 transition-colors">
+              contribute
+            </Link>
+            <span>&middot;</span>
             <Link to="/notes" className="hover:text-[var(--foreground)] transition-colors">
               notes
             </Link>
@@ -50,13 +55,19 @@ export default function ContributorsPage() {
             <Link to="/" className="hover:text-[var(--foreground)] transition-colors">
               cd ~
             </Link>
+            <HeaderWave />
           </div>
         </div>
 
-        <p className="text-[13px] text-[var(--muted-foreground)] leading-relaxed max-w-[640px] mb-10">
-          This project is made possible by the people who write, review, and maintain it. Every
-          cheat sheet, correction, and pull request helps.
-        </p>
+        <div className="flex flex-wrap items-end justify-between gap-4 mb-10">
+          <p className="text-[13px] text-[var(--muted-foreground)] leading-relaxed max-w-[640px]">
+            This project is made possible by the people who write, review, and maintain it. Every
+            cheat sheet, correction, and review helps.
+          </p>
+          <Link to="/contribute" className="btn-primary flex-shrink-0">
+            become a contributor →
+          </Link>
+        </div>
 
         {loading && (
           <p className="font-mono text-[13px] text-[var(--muted-foreground)]">loading contributors...</p>
@@ -71,9 +82,9 @@ export default function ContributorsPage() {
         {!loading && !error && (contributors ?? []).length === 0 && (
           <p className="font-mono text-[13px] text-[var(--muted-foreground)]">
             no contributors yet. be the first —{' '}
-            <a href={GITHUB_URL} className="text-red-500 hover:underline" rel="noopener noreferrer">
-              open a pull request
-            </a>
+            <Link to="/contribute" className="text-red-500 hover:underline">
+              create an account and submit a cheat sheet
+            </Link>
             .
           </p>
         )}
@@ -102,9 +113,14 @@ export default function ContributorsPage() {
                 )}
 
                 <div className="min-w-0 flex-1">
-                  <h2 className="font-mono text-[15px] text-[var(--foreground)] leading-tight">
-                    {contributor.name}
-                  </h2>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h2 className="font-mono text-[15px] text-[var(--foreground)] leading-tight">
+                      {contributor.name}
+                    </h2>
+                    {(contributor.role === 'admin' || contributor.role === 'reviewer') && (
+                      <span className="pill pill-role">{contributor.role}</span>
+                    )}
+                  </div>
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-[11px] text-[var(--muted-foreground)] mt-1">
                     <span>@{contributor.username}</span>
                     <span>&middot;</span>
@@ -147,15 +163,20 @@ export default function ContributorsPage() {
           ))}
         </div>
 
-        <div className="mt-12 pt-6 border-t border-[var(--border)] font-mono text-[11px] text-[var(--muted-foreground)]">
-          want to be listed here?{' '}
+        <div className="mt-12 pt-6 border-t border-[var(--border)] font-mono text-[11px] text-[var(--muted-foreground)] flex flex-wrap items-center justify-between gap-3">
+          <span>
+            want to be listed here?{' '}
+            <Link to="/contribute" className="text-red-500 hover:underline">
+              sign in and submit a cheat sheet or edit →
+            </Link>
+          </span>
           <a
             href={GITHUB_URL}
             target="_blank"
             rel="noopener noreferrer"
-            className="text-red-500 hover:underline"
+            className="hover:text-red-500 transition-colors"
           >
-            contribute on github →
+            source on github
           </a>
         </div>
       </div>

@@ -1,7 +1,23 @@
+import { publicContributorSelect } from './auth.js';
+
 export const articleInclude = {
   tags: { include: { tag: true } },
   codeBlocks: true,
+  author: { select: publicContributorSelect },
+  lastEditor: { select: publicContributorSelect },
 };
+
+function serializeContributorSummary(contributor: any) {
+  if (!contributor) return null;
+  return {
+    id: contributor.id,
+    name: contributor.name,
+    username: contributor.username,
+    avatarUrl: contributor.avatarUrl ?? undefined,
+    github: contributor.github,
+    role: contributor.role,
+  };
+}
 
 // Shape a Prisma article (with relations) into the flat shape the frontend expects.
 export function serializeArticle(article: any) {
@@ -18,5 +34,7 @@ export function serializeArticle(article: any) {
     codeBlocks: article.codeBlocks
       ?.sort((a: any, b: any) => a.order - b.order)
       .map((cb: any) => ({ language: cb.language, code: cb.code })),
+    author: serializeContributorSummary(article.author),
+    lastEditor: serializeContributorSummary(article.lastEditor),
   };
 }

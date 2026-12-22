@@ -9,6 +9,8 @@ import guestbookRouter from './routes/guestbook.js';
 import photosRouter from './routes/photos.js';
 import contributorsRouter from './routes/contributors.js';
 import searchRouter from './routes/search.js';
+import authRouter from './routes/auth.js';
+import submissionsRouter from './routes/submissions.js';
 import { requireAdmin } from './lib/adminAuth.js';
 import { createRateLimit } from './lib/rateLimit.js';
 
@@ -45,12 +47,20 @@ app.set('trust proxy', trustProxyHops);
 
 app.use(cors({ origin: CORS_ORIGINS }));
 app.use(express.json({ limit: '1mb' }));
+
+// Routes that enforce their own authentication (or are intentionally public).
+const SELF_AUTHENTICATED_PREFIXES = ['/auth', '/submissions'];
+
 app.use('/api', (req, res, next) => {
   if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) {
     next();
     return;
   }
   if (req.method === 'POST' && req.path === '/guestbook') {
+    next();
+    return;
+  }
+  if (SELF_AUTHENTICATED_PREFIXES.some((prefix) => req.path.startsWith(`${prefix}`))) {
     next();
     return;
   }
@@ -67,6 +77,12 @@ app.get('/api/health', async (_req, res, next) => {
 });
 
 app.use('/api/admin', adminRouter);
+app.use(
+  '/api/auth',
+  createRateLimit({ limit: 20, windowMs: 60_000, message: 'Too many authentication attempts. Please try again later.' }),
+  authRouter,
+);
+app.use('/api/submissions', submissionsRouter);
 app.use('/api/articles', articlesRouter);
 app.use('/api/tags', tagsRouter);
 app.use('/api/guestbook', createRateLimit({ limit: 5, windowMs: 60_000 }), guestbookRouter);
@@ -77,8 +93,13 @@ app.use('/api/search', searchRouter);
 app.use((err: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
   console.error(err);
   const status =
-    typeof err === 'object' && err !== null && 'status' in err && err.status === 400 ? 400 : 500;
-  res.status(status).json({ error: status === 400 ? 'Invalid request body' : 'Internal server error' });
+    typeof err === 'object' && err !== null && 'status' in err && typeof err.status === 'number'
+      ? err.status
+      : 500;
+  const safeStatus = status >= 400 && status < 500 ? status : 500;
+  const message =
+    safeStatus < 500 && err instanceof Error ? err.message : 'Internal server error';
+  res.status(safeStatus).json({ error: message });
 });
 
 const server = app.listen(PORT, () => {
