@@ -14,6 +14,8 @@ import authRouter from './routes/auth.js';
 import submissionsRouter from './routes/submissions.js';
 import { requireAdmin } from './lib/adminAuth.js';
 import { createRateLimit } from './lib/rateLimit.js';
+import importRouter from './routes/import.js';
+import mediaRouter from './routes/media.js';
 
 const app = express();
 const PORT = Number(process.env.PORT ?? 4000);
@@ -50,7 +52,7 @@ app.use(cors({ origin: CORS_ORIGINS }));
 app.use(express.json({ limit: '1mb' }));
 
 // Routes that enforce their own authentication (or are intentionally public).
-const SELF_AUTHENTICATED_PREFIXES = ['/auth', '/submissions'];
+const SELF_AUTHENTICATED_PREFIXES = ['/auth', '/submissions', '/articles', '/photos', '/contributors'];
 
 app.use('/api', (req, res, next) => {
   if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) {
@@ -77,7 +79,17 @@ app.get('/api/health', async (_req, res, next) => {
   }
 });
 
-app.use('/api/admin', adminRouter);
+app.use('/api/admin/import', importRouter);
+app.use(
+  '/api/admin',
+  createRateLimit({
+    limit: 10,
+    windowMs: 60_000,
+    message: 'Too many admin sign-in attempts. Please try again later.',
+  }),
+  adminRouter,
+);
+app.use('/api/media', mediaRouter);
 app.use(
   '/api/auth',
   createRateLimit({ limit: 20, windowMs: 60_000, message: 'Too many authentication attempts. Please try again later.' }),

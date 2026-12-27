@@ -62,6 +62,7 @@ export interface Photo {
   id: string;
   caption: string;
   color: string;
+  imageUrl?: string;
 }
 
 export interface TagCount {
@@ -225,7 +226,8 @@ export function clearAuthTokens(): void {
 
 async function request<T>(path: string, init?: RequestInit, token?: string | null): Promise<T> {
   const headers = new Headers(init?.headers);
-  if (!headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
+  const isFormData = init?.body instanceof FormData;
+  if (!isFormData && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
   const authToken = token === undefined ? getAuthToken() : token;
   if (authToken) headers.set('Authorization', `Bearer ${authToken}`);
 
@@ -299,6 +301,7 @@ export function updateMe(data: {
   github?: string;
   bio?: string;
   avatarUrl?: string;
+  avatarMediaId?: string | null;
   expertise?: string[];
 }): Promise<{ user: AuthUser; contributor: Contributor }> {
   return request<{ user: AuthUser; contributor: Contributor }>('/auth/me', {
@@ -437,16 +440,65 @@ export function getPhotos(): Promise<Photo[]> {
   return request<Photo[]>('/photos');
 }
 
-export function createPhoto(data: { caption: string; color: string }): Promise<Photo> {
+export function createPhoto(data: {
+  caption: string;
+  color?: string;
+  imageId?: string | null;
+}): Promise<Photo> {
   return request<Photo>('/photos', { method: 'POST', body: JSON.stringify(data) });
 }
 
-export function updatePhoto(id: string, data: Partial<{ caption: string; color: string }>): Promise<Photo> {
-  return request<Photo>(`/photos/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify(data) });
+export function updatePhoto(
+  id: string,
+  data: Partial<{ caption: string; color: string; imageId: string | null }>,
+): Promise<Photo> {
+  return request<Photo>(`/photos/${encodeURIComponent(id)}`, {
+    method: 'PUT',
+    body: JSON.stringify(data),
+  });
 }
 
 export function deletePhoto(id: string): Promise<void> {
   return request<void>(`/photos/${encodeURIComponent(id)}`, { method: 'DELETE' });
+}
+
+export interface UploadedMedia {
+  id: string;
+  url: string;
+  mimeType: string;
+}
+
+export async function uploadImage(
+  file: File,
+  path: '/api/media' | '/api/media/photo' = '/api/media',
+): Promise<UploadedMedia> {
+  const form = new FormData();
+  form.append('image', file);
+  return request<UploadedMedia>(path, { method: 'POST', body: form });
+}
+
+export interface VaultImportSkipped {
+  path: string;
+  reason: string;
+}
+
+export interface VaultImportResult {
+  dryRun: boolean;
+  created: number;
+  updated: number;
+  skipped: VaultImportSkipped[];
+  imported: { slug: string; title: string; action: 'created' | 'updated' }[];
+}
+
+export function importVault(files: File[], dryRun: boolean): Promise<VaultImportResult> {
+  const form = new FormData();
+  const archive = files.find((file) => file.name.toLowerCase().endsWith('.zip'));
+  if (archive) form.append('archive', archive);
+  for (const file of files) {
+    if (file !== archive) form.append('files', file);
+  }
+  if (dryRun) form.append('dryRun', 'true');
+  return request<VaultImportResult>('/api/admin/import', { method: 'POST', body: form });
 }
 
 export { ApiError };

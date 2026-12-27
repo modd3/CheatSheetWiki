@@ -29,6 +29,7 @@ interface AuthContextValue {
     github?: string;
     bio?: string;
     avatarUrl?: string;
+    avatarMediaId?: string | null;
     expertise?: string[];
   }) => Promise<AuthUser>;
   refresh: () => Promise<void>;
@@ -107,6 +108,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       github?: string;
       bio?: string;
       avatarUrl?: string;
+      avatarMediaId?: string | null;
       expertise?: string[];
     }) => {
       const result = await api.updateMe(data);

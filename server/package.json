@@ -12,15 +12,19 @@
     "prisma:generate": "prisma generate",
     "prisma:studio": "prisma studio",
     "seed": "tsx prisma/seed.ts",
+    "create-admin": "tsx scripts/create-admin.ts",
     "import:obsidian": "tsx scripts/import-obsidian.ts",
     "search:index": "tsx scripts/index-meilisearch.ts",
     "sitemap": "tsx scripts/generate-sitemap.ts"
   },
   "dependencies": {
     "@prisma/client": "^6.3.0",
+    "@types/multer": "^2.3.0",
     "cors": "^2.8.5",
     "dotenv": "^16.4.7",
     "express": "^4.21.2",
+    "fflate": "^0.8.4",
+    "multer": "^2.5.0",
     "zod": "^3.24.1"
   },
   "devDependencies": {

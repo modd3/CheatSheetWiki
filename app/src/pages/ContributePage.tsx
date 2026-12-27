@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -9,8 +9,10 @@ import {
   FilePlus2,
   FileText,
   Github,
+  ImagePlus,
   LogOut,
   PenLine,
+  Rocket,
   Search,
   Send,
   ShieldCheck,
@@ -35,6 +37,29 @@ function slugify(value: string): string {
     .replace(/\s+/g, '-')
     .replace(/-+/g, '-')
     .replace(/^-|-$/g, '');
+}
+
+function insertAtCursor(
+  ref: React.RefObject<HTMLTextAreaElement | null>,
+  current: string,
+  setCurrent: (value: string) => void,
+  text: string,
+) {
+  const element = ref.current;
+  if (!element) {
+    setCurrent(current + text);
+    return;
+  }
+  const start = element.selectionStart ?? current.length;
+  const end = element.selectionEnd ?? start;
+  const next = current.slice(0, start) + text + current.slice(end);
+  setCurrent(next);
+  requestAnimationFrame(() => {
+    element.focus();
+    const position = start + text.length;
+    element.selectionStart = position;
+    element.selectionEnd = position;
+  });
 }
 
 function statusPillClass(status: string): string {
@@ -355,8 +380,25 @@ function ArticleEditor({
   const [showPreview, setShowPreview] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const contentRef = useRef<HTMLTextAreaElement>(null);
+  const [imageBusy, setImageBusy] = useState(false);
+  const [imageError, setImageError] = useState<string | null>(null);
 
   const previewHtml = useMemo(() => renderMarkdown(content).html, [content]);
+
+  const handleImageFile = async (file: File) => {
+    setImageBusy(true);
+    setImageError(null);
+    try {
+      const uploaded = await api.uploadImage(file, '/api/media');
+      const alt = file.name.replace(/\.[^.]+$/, '').replace(/[[\]]/g, '') || 'image';
+      insertAtCursor(contentRef, content, setContent, `![${alt}](${uploaded.url})\n\n`);
+    } catch (err) {
+      setImageError(err instanceof Error ? err.message : 'Image upload failed');
+    } finally {
+      setImageBusy(false);
+    }
+  };
 
   const handleTitleChange = (value: string) => {
     setTitle(value);
@@ -429,6 +471,21 @@ function ArticleEditor({
               cancel
             </button>
           )}
+          <label className="btn cursor-pointer flex items-center gap-1.5">
+            <ImagePlus size={12} />
+            {imageBusy ? 'uploading...' : 'insert image'}
+            <input
+              type="file"
+              accept="image/jpeg,image/png,image/webp,image/gif"
+              className="hidden"
+              disabled={imageBusy}
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                if (file) void handleImageFile(file);
+                event.currentTarget.value = '';
+              }}
+            />
+          </label>
           <button
             type="button"
             className="btn"
@@ -566,6 +623,7 @@ function ArticleEditor({
         <div className={showPreview ? 'grid lg:grid-cols-2 gap-4' : ''}>
           <textarea
             id="sub-content"
+            ref={contentRef}
             className="field font-mono leading-relaxed resize-y min-h-[380px]"
             rows={18}
             value={content}
@@ -615,6 +673,7 @@ function ArticleEditor({
           <span className="break-words">{error}</span>
         </div>
       )}
+      {imageError && <p className="font-mono text-[11px] text-red-500">{imageError}</p>}
 
       <div className="flex flex-wrap items-center gap-3">
         <button type="submit" className="btn-primary py-2" disabled={saving}>
@@ -828,22 +887,50 @@ function ProfileForm() {
   const [github, setGithub] = useState(user?.github ?? '');
   const [bio, setBio] = useState(user?.bio ?? '');
   const [avatarUrl, setAvatarUrl] = useState(user?.avatarUrl ?? '');
+  const [avatarFile, setAvatarFile] = useState<File | null>(null);
+  const [avatarPreviewUrl, setAvatarPreviewUrl] = useState<string | null>(null);
+  const avatarPreview = avatarFile ? avatarPreviewUrl : user?.avatarUrl ?? null;
   const [expertise, setExpertise] = useState((user?.expertise ?? []).join(', '));
   const [saving, setSaving] = useState(false);
+  const [uploading, setUploading] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  const handleAvatarFile = (file: File | null) => {
+    if (avatarPreviewUrl) URL.revokeObjectURL(avatarPreviewUrl);
+    setAvatarFile(file);
+    setAvatarPreviewUrl(file ? URL.createObjectURL(file) : null);
+    if (file) setAvatarUrl('');
+  };
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
     setSaving(true);
+    setUploading(false);
     setMessage(null);
     setError(null);
     try {
+      let avatarMediaId: string | null | undefined;
+      let avatarPayload: string | undefined;
+
+      if (avatarFile) {
+        setUploading(true);
+        const uploaded = await api.uploadImage(avatarFile, '/api/media');
+        if (avatarPreviewUrl) URL.revokeObjectURL(avatarPreviewUrl);
+        setAvatarPreviewUrl(null);
+        avatarMediaId = uploaded.id;
+        avatarPayload = '';
+        setAvatarFile(null);
+      } else if (avatarUrl.trim() !== (user?.avatarUrl ?? '')) {
+        avatarPayload = avatarUrl.trim();
+      }
+
       await updateProfile({
         name: name.trim(),
         github: github.trim(),
         bio: bio.trim(),
-        avatarUrl: avatarUrl.trim(),
+        avatarUrl: avatarPayload,
+        avatarMediaId,
         expertise: expertise
           .split(',')
           .map((item) => item.trim())
@@ -854,6 +941,7 @@ function ProfileForm() {
       setError(err instanceof Error ? err.message : 'Failed to update profile');
     } finally {
       setSaving(false);
+      setUploading(false);
     }
   };
 
@@ -890,19 +978,45 @@ function ProfileForm() {
             maxLength={100}
           />
         </div>
-        <div>
-          <label className="field-label" htmlFor="profile-avatar">
-            avatar URL
-          </label>
-          <input
-            id="profile-avatar"
-            className="field"
-            value={avatarUrl}
-            onChange={(e) => setAvatarUrl(e.target.value)}
-            placeholder="https://..."
-            maxLength={500}
-          />
+      </div>
+
+      <div>
+        <span className="field-label">avatar</span>
+        <div className="flex items-center gap-3">
+          <Avatar name={name || 'your name'} avatarUrl={avatarPreview ?? undefined} size={56} />
+          <div>
+            <input
+              type="file"
+              accept="image/jpeg,image/png,image/webp,image/gif"
+              onChange={(event) => handleAvatarFile(event.target.files?.[0] ?? null)}
+              className="text-[11px] text-[var(--muted-foreground)]"
+              aria-label="Choose avatar image"
+            />
+            <p className="field-hint">JPEG, PNG, WebP, or GIF · up to 5 MB</p>
+          </div>
         </div>
+      </div>
+
+      <div>
+        <label className="field-label" htmlFor="profile-avatar">
+          avatar URL <span className="opacity-60">(optional, ignored while a file is selected)</span>
+        </label>
+        <input
+          id="profile-avatar"
+          className="field"
+          value={avatarUrl}
+          onChange={(e) => {
+            setAvatarUrl(e.target.value);
+            if (e.target.value) {
+              if (avatarPreviewUrl) URL.revokeObjectURL(avatarPreviewUrl);
+              setAvatarPreviewUrl(null);
+              setAvatarFile(null);
+            }
+          }}
+          placeholder="https://..."
+          maxLength={500}
+          disabled={Boolean(avatarFile)}
+        />
       </div>
       <div>
         <label className="field-label" htmlFor="profile-bio">
@@ -935,9 +1049,209 @@ function ProfileForm() {
       {error && <p className="font-mono text-[11px] text-red-500">{error}</p>}
 
       <button type="submit" className="btn-primary py-2" disabled={saving}>
-        {saving ? 'saving...' : 'save profile'}
+        {saving ? (uploading ? 'uploading avatar...' : 'saving...') : 'save profile'}
       </button>
     </form>
+  );
+}
+
+// ---------- Direct publishing for reviewers/admins ----------
+
+function DirectPublishForm({ onPublished }: { onPublished: () => void }) {
+  const [title, setTitle] = useState('');
+  const [slug, setSlug] = useState('');
+  const [slugTouched, setSlugTouched] = useState(false);
+  const [category, setCategory] = useState<Category>('software development');
+  const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
+  const [readingTime, setReadingTime] = useState('5 min');
+  const [description, setDescription] = useState('');
+  const [content, setContent] = useState('');
+  const [tagsInput, setTagsInput] = useState('');
+  const [published, setPublished] = useState<Article | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const handleTitleChange = (value: string) => {
+    setTitle(value);
+    if (!slugTouched) setSlug(slugify(value));
+  };
+
+  const handleSubmit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setSaving(true);
+    setError(null);
+    try {
+      const article = await api.createArticle({
+        slug: slug.trim(),
+        title: title.trim(),
+        category,
+        date,
+        readingTime: readingTime.trim(),
+        description: description.trim(),
+        content,
+        tags: tagsInput.split(',').map((tag) => tag.trim()).filter(Boolean),
+      });
+      setPublished(article);
+      setTitle('');
+      setSlug('');
+      setSlugTouched(false);
+      setCategory('software development');
+      setDate(new Date().toISOString().slice(0, 10));
+      setReadingTime('5 min');
+      setDescription('');
+      setContent('');
+      setTagsInput('');
+      onPublished();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to publish article');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div>
+      <div className="panel-soft p-4 mb-5 font-mono text-[11px] text-[var(--muted-foreground)] leading-relaxed">
+        <span className="text-[var(--foreground)]">direct publishing.</span> Reviewers and admins
+        can publish an article immediately — it goes live without a review queue. Everyone else
+        submits for review from the new-article tab.
+      </div>
+
+      {published && (
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-emerald-500/30 bg-emerald-500/5 px-4 py-3">
+          <p className="text-[12px] text-emerald-500">
+            Published <span className="font-mono">/{published.slug}</span>.
+          </p>
+          <div className="flex gap-2">
+            <Link to={`/article/${published.slug}`} className="btn">
+              view article →
+            </Link>
+            <button
+              type="button"
+              className="btn"
+              onClick={() => setPublished(null)}
+            >
+              publish another
+            </button>
+          </div>
+        </div>
+      )}
+
+      <form onSubmit={handleSubmit} className="panel p-4 space-y-4">
+        <div className="grid sm:grid-cols-2 gap-4">
+          <div className="sm:col-span-2">
+            <label className="field-label" htmlFor="publish-title">title</label>
+            <input
+              id="publish-title"
+              className="field"
+              value={title}
+              onChange={(e) => handleTitleChange(e.target.value)}
+              placeholder="e.g. Kubernetes Networking Cheatsheet"
+              maxLength={160}
+              required
+            />
+          </div>
+          <div>
+            <label className="field-label" htmlFor="publish-slug">slug</label>
+            <input
+              id="publish-slug"
+              className="field"
+              value={slug}
+              onChange={(e) => {
+                setSlugTouched(true);
+                setSlug(e.target.value);
+              }}
+              placeholder="kubernetes-networking"
+              pattern="[a-z0-9]+(-[a-z0-9]+)*"
+              required
+            />
+          </div>
+          <div>
+            <label className="field-label" htmlFor="publish-category">category</label>
+            <select
+              id="publish-category"
+              className="field"
+              value={category}
+              onChange={(e) => setCategory(e.target.value as Category)}
+            >
+              {categories.map((option) => (
+                <option key={option} value={option}>{option}</option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className="field-label" htmlFor="publish-date">date</label>
+            <input
+              id="publish-date"
+              type="date"
+              className="field"
+              value={date}
+              onChange={(e) => setDate(e.target.value)}
+              required
+            />
+          </div>
+          <div>
+            <label className="field-label" htmlFor="publish-reading">reading time</label>
+            <input
+              id="publish-reading"
+              className="field"
+              value={readingTime}
+              onChange={(e) => setReadingTime(e.target.value)}
+              placeholder="5 min"
+              required
+            />
+          </div>
+          <div className="sm:col-span-2">
+            <label className="field-label" htmlFor="publish-tags">tags (comma separated)</label>
+            <input
+              id="publish-tags"
+              className="field"
+              value={tagsInput}
+              onChange={(e) => setTagsInput(e.target.value)}
+              placeholder="kubernetes, networking, security"
+            />
+          </div>
+        </div>
+
+        <div>
+          <label className="field-label" htmlFor="publish-description">description</label>
+          <textarea
+            id="publish-description"
+            className="field resize-y"
+            rows={2}
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            placeholder="One or two sentences shown in cards and search results."
+            maxLength={600}
+            required
+          />
+        </div>
+
+        <div>
+          <label className="field-label" htmlFor="publish-content">content</label>
+          <textarea
+            id="publish-content"
+            className="field font-mono leading-relaxed resize-y min-h-[380px]"
+            rows={18}
+            value={content}
+            onChange={(e) => setContent(e.target.value)}
+            placeholder={'## overview\n\nWrite the short version here.\n\n## commands\n\n- item one\n- item two'}
+            required
+          />
+        </div>
+
+        {error && <p className="font-mono text-[11px] text-red-500">{error}</p>}
+
+        <div className="flex flex-wrap items-center gap-3">
+          <button type="submit" className="btn-primary py-2" disabled={saving}>
+            {saving ? 'publishing...' : 'publish article'}
+          </button>
+          <span className="font-mono text-[10px] text-[var(--muted-foreground)]">
+            markdown: ## headings, lists, **bold**, [links](url), fenced code.
+          </span>
+        </div>
+      </form>
+    </div>
   );
 }
 
@@ -956,7 +1270,7 @@ function ContributorDashboard({ editSlug }: { editSlug?: string }) {
     editSlug && !user?.isAdminToken ? editSlug : undefined,
   );
 
-  const [tab, setTab] = useState<'new' | 'edit' | 'submissions' | 'profile'>('new');
+  const [tab, setTab] = useState<'new' | 'edit' | 'submissions' | 'profile' | 'publish'>('new');
   const [banner, setBanner] = useState<{ kind: 'success' | 'error'; text: string } | null>(null);
   const activeTab = editSlug ? 'edit' : tab;
 
@@ -1114,6 +1428,18 @@ function ContributorDashboard({ editSlug }: { editSlug?: string }) {
             >
               <FilePlus2 size={12} /> new article
             </button>
+            {isMaintainer && (
+              <button
+                type="button"
+                className={`tab-btn flex items-center gap-1.5 ${activeTab === 'publish' ? 'tab-btn-active' : ''}`}
+                onClick={() => {
+                  setTab('publish');
+                  if (editSlug) navigate('/contribute');
+                }}
+              >
+                <Rocket size={12} /> publish direct
+              </button>
+            )}
             <button
               type="button"
               className={`tab-btn flex items-center gap-1.5 ${activeTab === 'edit' ? 'tab-btn-active' : ''}`}
@@ -1146,6 +1472,8 @@ function ContributorDashboard({ editSlug }: { editSlug?: string }) {
           {activeTab === 'new' && (
             <ArticleEditor mode="new" onSubmitted={handleSubmitted} />
           )}
+
+          {activeTab === 'publish' && <DirectPublishForm onPublished={() => refetchSubmissions()} />}
 
           {activeTab === 'edit' && !editSlug && <EditPicker />}
 

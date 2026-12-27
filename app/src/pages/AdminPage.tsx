@@ -6,6 +6,7 @@ import {
   ChevronUp,
   Clock,
   FileText,
+  ImageIcon,
   LogOut,
   MessageSquare,
   PenLine,
@@ -33,11 +34,14 @@ import {
   deleteArticle,
   deleteGuestbookEntry,
   deletePhoto,
+  importVault,
   rejectSubmission,
   updateArticle,
   updateContributor,
   updatePhoto,
+  uploadImage,
 } from '../lib/api';
+import type { VaultImportResult } from '../lib/api';
 import type {
   Article,
   ArticleInput,
@@ -51,7 +55,7 @@ import type {
 import { renderMarkdown } from '../lib/markdown';
 import { useSeo } from '../lib/seo';
 
-type Tab = 'submissions' | 'articles' | 'contributors' | 'photos' | 'guestbook' | 'tags';
+type Tab = 'submissions' | 'articles' | 'contributors' | 'photos' | 'guestbook' | 'tags' | 'import';
 
 // ---------- helpers ----------
 
@@ -145,44 +149,15 @@ function AdminLogin() {
     <div className="grid md:grid-cols-2 gap-5 max-w-3xl">
       <div className="panel p-5">
         <div className="flex items-center gap-2 font-mono text-[12px] text-[var(--foreground)] mb-1">
-          <ShieldCheck size={13} className="text-red-500" /> maintainer token
-        </div>
-        <p className="font-mono text-[10px] text-[var(--muted-foreground)] mb-4 leading-relaxed">
-          Break-glass access using <span className="text-[var(--foreground)]">API_ADMIN_TOKEN</span>.
-          Stored only for this browser session.
-        </p>
-        <form onSubmit={handleTokenLogin} className="space-y-3">
-          <div>
-            <label className="field-label" htmlFor="admin-token">
-              admin API token
-            </label>
-            <input
-              id="admin-token"
-              className="field"
-              type="password"
-              autoComplete="current-password"
-              value={token}
-              onChange={(event) => setToken(event.target.value)}
-              required
-            />
-          </div>
-          {tokenError && <ErrorNote message={tokenError} />}
-          <button type="submit" className="btn-primary w-full py-2" disabled={tokenBusy}>
-            {tokenBusy ? 'checking...' : 'log in with token'}
-          </button>
-        </form>
-      </div>
-
-      <div className="panel p-5">
-        <div className="flex items-center gap-2 font-mono text-[12px] text-[var(--foreground)] mb-1">
           <Users size={13} className="text-red-500" /> contributor account
         </div>
         <p className="font-mono text-[10px] text-[var(--muted-foreground)] mb-4 leading-relaxed">
-          For reviewers and admins with a contributor account. Contributors can also sign in at{' '}
+          Normal sign-in for reviewers and admins with a contributor account. Admins can also manage
+          roles here. Create an account at{' '}
           <Link to="/contribute" className="text-red-500 hover:underline">
             /contribute
-          </Link>
-          .
+          </Link>{' '}
+          and ask an admin to promote you.
         </p>
         <form onSubmit={handleAccountLogin} className="space-y-3">
           <div>
@@ -215,7 +190,38 @@ function AdminLogin() {
           </div>
           {accountError && <ErrorNote message={accountError} />}
           <button type="submit" className="btn w-full py-2" disabled={accountBusy}>
-            {accountBusy ? 'checking...' : 'log in as reviewer'}
+            {accountBusy ? 'checking...' : 'log in as reviewer or admin'}
+          </button>
+        </form>
+      </div>
+
+      <div className="panel p-5">
+        <div className="flex items-center gap-2 font-mono text-[12px] text-[var(--foreground)] mb-1">
+          <ShieldCheck size={13} className="text-red-500" /> maintainer token · break-glass
+        </div>
+        <p className="font-mono text-[10px] text-[var(--muted-foreground)] mb-4 leading-relaxed">
+          Shared fallback using <span className="text-[var(--foreground)]">API_ADMIN_TOKEN</span>.
+          Stored only for this browser session. Prefer the account form above if you have an admin
+          login.
+        </p>
+        <form onSubmit={handleTokenLogin} className="space-y-3">
+          <div>
+            <label className="field-label" htmlFor="admin-token">
+              admin API token
+            </label>
+            <input
+              id="admin-token"
+              className="field"
+              type="password"
+              autoComplete="current-password"
+              value={token}
+              onChange={(event) => setToken(event.target.value)}
+              required
+            />
+          </div>
+          {tokenError && <ErrorNote message={tokenError} />}
+          <button type="submit" className="btn w-full py-2" disabled={tokenBusy}>
+            {tokenBusy ? 'checking...' : 'log in with token'}
           </button>
         </form>
       </div>
@@ -1039,25 +1045,51 @@ function PhotosAdmin({
   refetch: () => void;
 }) {
   const [caption, setCaption] = useState('');
-  const [color, setColor] = useState('#3f3f46');
+  const [imageFile, setImageFile] = useState<File | null>(null);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
 
+  const handleImageFile = (file: File | null) => {
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+    setImageFile(file);
+    setPreviewUrl(file ? URL.createObjectURL(file) : null);
+  };
+
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!caption.trim()) {
+      setActionError('Add a caption.');
+      return;
+    }
+    if (!imageFile) {
+      setActionError('Choose an image for this photo.');
+      return;
+    }
     setSaving(true);
     setActionError(null);
     try {
-      await createPhoto({ caption, color });
+      const uploaded = await uploadImage(imageFile, '/api/media/photo');
+      await createPhoto({ caption: caption.trim(), imageId: uploaded.id });
+      if (previewUrl) URL.revokeObjectURL(previewUrl);
       setCaption('');
-      setColor('#3f3f46');
+      setImageFile(null);
+      setPreviewUrl(null);
       refetch();
     } catch (err) {
       setActionError(err instanceof Error ? err.message : 'Failed to create photo');
     } finally {
       setSaving(false);
     }
+  };
+
+  const startEdit = (photo: Photo) => {
+    setEditingId(photo.id);
+  };
+
+  const cancelEdit = () => {
+    setEditingId(null);
   };
 
   const handleDelete = async (id: string) => {
@@ -1076,7 +1108,7 @@ function PhotosAdmin({
         Photos <span className="text-[var(--muted-foreground)]">({photos?.length ?? 0})</span>
       </h2>
 
-      <form onSubmit={handleCreate} className="flex flex-wrap gap-2 mb-6">
+      <form onSubmit={handleCreate} className="flex flex-wrap items-center gap-2 mb-6">
         <input
           className="field flex-1 min-w-[180px]"
           placeholder="caption"
@@ -1084,17 +1116,31 @@ function PhotosAdmin({
           onChange={(e) => setCaption(e.target.value)}
           required
         />
-        <input
-          type="color"
-          value={color}
-          onChange={(e) => setColor(e.target.value)}
-          className="w-12 h-9 rounded border border-[var(--border)] bg-transparent"
-          aria-label="Photo color"
-        />
+        <label className="btn cursor-pointer flex items-center gap-1.5">
+          <ImageIcon size={12} />
+          {imageFile ? imageFile.name : 'choose image'}
+          <input
+            type="file"
+            accept="image/jpeg,image/png,image/webp,image/gif"
+            className="hidden"
+            onChange={(event) => handleImageFile(event.target.files?.[0] ?? null)}
+          />
+        </label>
+        {imageFile && (
+          <button type="button" className="btn" onClick={() => handleImageFile(null)}>
+            clear
+          </button>
+        )}
         <button type="submit" disabled={saving} className="btn-primary">
-          {saving ? 'adding...' : 'add'}
+          {saving ? 'adding...' : 'add photo'}
         </button>
       </form>
+      {previewUrl && (
+        <div className="mb-4 flex items-center gap-3 font-mono text-[10px] text-[var(--muted-foreground)]">
+          <img src={previewUrl} alt="" className="h-16 w-16 rounded object-cover border border-[var(--border)]" />
+          New image will be uploaded when you save.
+        </div>
+      )}
 
       {actionError && <ErrorNote message={actionError} />}
       {loading && <p className="font-mono text-[13px] text-[var(--muted-foreground)]">loading...</p>}
@@ -1103,13 +1149,27 @@ function PhotosAdmin({
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         {(photos ?? []).map((p: Photo) => (
           <div key={p.id} className="panel overflow-hidden">
-            <div className="aspect-square" style={{ backgroundColor: p.color }} />
+            <div className="aspect-square bg-[var(--border)]">
+              {p.imageUrl ? (
+                <img
+                  src={p.imageUrl}
+                  alt={p.caption}
+                  className="h-full w-full object-cover"
+                  loading="lazy"
+                />
+              ) : (
+                <div className="h-full w-full flex flex-col items-center justify-center gap-1 text-[var(--muted-foreground)]">
+                  <ImageIcon size={20} />
+                  <span className="font-mono text-[10px]">no image</span>
+                </div>
+              )}
+            </div>
             <div className="p-2.5">
               {editingId === p.id ? (
                 <EditPhotoInline
                   photo={p}
                   onDone={() => {
-                    setEditingId(null);
+                    cancelEdit();
                     refetch();
                   }}
                 />
@@ -1119,7 +1179,7 @@ function PhotosAdmin({
                   <div className="flex gap-3 mt-1.5">
                     <button
                       className="font-mono text-[10px] text-[var(--muted-foreground)] hover:text-[var(--foreground)]"
-                      onClick={() => setEditingId(p.id)}
+                      onClick={() => startEdit(p)}
                     >
                       edit
                     </button>
@@ -1142,16 +1202,26 @@ function PhotosAdmin({
 
 function EditPhotoInline({ photo, onDone }: { photo: Photo; onDone: () => void }) {
   const [caption, setCaption] = useState(photo.caption);
-  const [color, setColor] = useState(photo.color);
+  const [file, setFile] = useState<File | null>(null);
+  const [removeImage, setRemoveImage] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const handleSave = async () => {
     setSaving(true);
+    setError(null);
     try {
-      await updatePhoto(photo.id, { caption, color });
+      const payload: { caption: string; imageId?: string | null } = { caption: caption.trim() };
+      if (file) {
+        const uploaded = await uploadImage(file, '/api/media/photo');
+        payload.imageId = uploaded.id;
+      } else if (removeImage) {
+        payload.imageId = null;
+      }
+      await updatePhoto(photo.id, payload);
       onDone();
     } catch (err) {
-      alert(err instanceof Error ? err.message : 'Failed to update');
+      setError(err instanceof Error ? err.message : 'Failed to update');
     } finally {
       setSaving(false);
     }
@@ -1164,24 +1234,174 @@ function EditPhotoInline({ photo, onDone }: { photo: Photo; onDone: () => void }
         value={caption}
         onChange={(e) => setCaption(e.target.value)}
       />
-      <div className="flex gap-1.5 items-center">
-        <input
-          type="color"
-          value={color}
-          onChange={(e) => setColor(e.target.value)}
-          className="w-6 h-6"
+      {photo.imageUrl && !file && !removeImage && (
+        <img
+          src={photo.imageUrl}
+          alt=""
+          className="h-16 w-16 rounded border border-[var(--border)] object-cover"
         />
+      )}
+      <input
+        type="file"
+        accept="image/jpeg,image/png,image/webp,image/gif"
+        className="text-[10px] text-[var(--muted-foreground)]"
+        onChange={(event) => {
+          setFile(event.target.files?.[0] ?? null);
+          setRemoveImage(false);
+        }}
+      />
+      <label className="flex items-center gap-1.5 font-mono text-[10px]">
+        <input
+          type="checkbox"
+          checked={removeImage}
+          onChange={(event) => {
+            setRemoveImage(event.target.checked);
+            if (event.target.checked) setFile(null);
+          }}
+        />
+        remove uploaded image
+      </label>
+      {error && <p className="text-[10px] text-red-500">{error}</p>}
+      <div className="flex gap-1.5 items-center">
         <button
           disabled={saving}
           onClick={() => void handleSave()}
           className="font-mono text-[10px] text-emerald-500 hover:underline"
         >
-          save
+          {saving ? 'saving...' : 'save'}
         </button>
         <button onClick={onDone} className="font-mono text-[10px] text-[var(--muted-foreground)]">
           cancel
         </button>
       </div>
+    </div>
+  );
+}
+
+// ---------- Obsidian vault import ----------
+
+function ImportVaultAdmin({ articlesRefresh }: { articlesRefresh: () => void }) {
+  const [files, setFiles] = useState<File[]>([]);
+  const [dryRun, setDryRun] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [result, setResult] = useState<VaultImportResult | null>(null);
+
+  const handleSubmit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (files.length === 0) {
+      setError('Choose a .zip archive or at least one .md file.');
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    setResult(null);
+    try {
+      const imported = await importVault(files, dryRun);
+      setResult(imported);
+      if (!dryRun) articlesRefresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Vault import failed');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div>
+      <h2 className="font-mono text-[15px] text-[var(--foreground)] mb-1">
+        Import Obsidian vault
+      </h2>
+      <p className="text-[12px] text-[var(--muted-foreground)] mb-4 leading-relaxed max-w-2xl">
+        Upload a zip of the folder you want to publish (or select multiple .md files). Notes are
+        upserted by slug and wikilinks are converted to article links. Nothing is written in dry-run
+        mode.
+      </p>
+
+      <form onSubmit={handleSubmit} className="panel p-4 max-w-2xl space-y-3">
+        <input
+          type="file"
+          accept=".zip,.md"
+          multiple
+          onChange={(event) => setFiles(Array.from(event.target.files ?? []))}
+          className="block w-full text-[11px] text-[var(--muted-foreground)]"
+          aria-label="Vault archive or markdown files"
+        />
+        <label className="flex items-center gap-2 font-mono text-[11px] text-[var(--muted-foreground)]">
+          <input
+            type="checkbox"
+            checked={dryRun}
+            onChange={(event) => setDryRun(event.target.checked)}
+          />
+          dry run (show what would change without writing)
+        </label>
+        <div className="flex flex-wrap items-center gap-2">
+          <button type="submit" className="btn-primary" disabled={busy || files.length === 0}>
+            {busy ? 'importing...' : dryRun ? 'dry run import' : 'import vault'}
+          </button>
+          {files.length > 0 && (
+            <button
+              type="button"
+              className="btn"
+              onClick={() => {
+                setFiles([]);
+                setResult(null);
+              }}
+            >
+              clear
+            </button>
+          )}
+        </div>
+        <p className="font-mono text-[10px] text-[var(--muted-foreground)] leading-relaxed">
+          Each note needs frontmatter <span className="text-[var(--foreground)]">title</span> and a
+          valid <span className="text-[var(--foreground)]">category</span>
+          (software development, red team, blue team, bug bounty, life). Folders .obsidian, .trash,
+          Templates, Drafts, and Daily Notes are skipped. Uploaded files are processed server-side;
+          no database credentials are needed in the browser.
+        </p>
+      </form>
+
+      {error && <div className="mt-4"><ErrorNote message={error} /></div>}
+
+      {result && (
+        <div className="panel mt-4 max-w-2xl space-y-3">
+          <div className="flex flex-wrap gap-2 font-mono text-[11px]">
+            <span className="pill pill-approved">{result.created} created</span>
+            <span className="pill">{result.updated} updated</span>
+            <span className="pill pill-pending">{result.skipped.length} skipped</span>
+            {result.dryRun && <span className="pill">dry run</span>}
+          </div>
+
+          {result.imported.length > 0 && (
+            <div>
+              <p className="field-label">imported</p>
+              <ul className="max-h-64 overflow-auto space-y-1 font-mono text-[11px]">
+                {result.imported.map((item) => (
+                  <li key={`${item.slug}-${item.action}`}>
+                    <span className={item.action === 'created' ? 'text-emerald-500' : 'text-amber-400'}>
+                      {item.action}
+                    </span>{' '}
+                    /{item.slug} — {item.title}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {result.skipped.length > 0 && (
+            <div>
+              <p className="field-label">skipped</p>
+              <ul className="max-h-64 overflow-auto space-y-1 font-mono text-[11px] text-[var(--muted-foreground)]">
+                {result.skipped.map((item) => (
+                  <li key={item.path}>
+                    <span className="text-[var(--foreground)]">{item.path}</span> — {item.reason}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }
@@ -1314,6 +1534,7 @@ function AdminDashboard() {
     { id: 'photos', label: 'photos', count: photos.data?.length },
     { id: 'guestbook', label: 'guestbook', count: guestbook.data?.length },
     { id: 'tags', label: 'tags', count: tags.data?.length },
+    { id: 'import', label: 'import' },
   ];
 
   const stats = [
@@ -1440,6 +1661,7 @@ function AdminDashboard() {
         {tab === 'tags' && (
           <TagsAdmin tags={tags.data} loading={tags.loading} error={tags.error} />
         )}
+        {tab === 'import' && <ImportVaultAdmin articlesRefresh={articles.refetch} />}
       </div>
     </div>
   );

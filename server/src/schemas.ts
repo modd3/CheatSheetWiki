@@ -38,10 +38,12 @@ export const guestbookCreateSchema = z.object({
 });
 
 export const photoCreateSchema = z.object({
-  caption: z.string().min(1),
+  caption: z.string().trim().min(1).max(200),
   color: z
     .string()
-    .regex(/^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/, 'color must be a hex value like #3f3f46'),
+    .regex(/^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/, 'color must be a hex value like #3f3f46')
+    .optional(),
+  imageId: z.string().cuid().nullable().optional(),
 });
 
 export const photoUpdateSchema = photoCreateSchema.partial();
@@ -81,6 +83,7 @@ const profileFields = {
   github: z.string().trim().max(100).optional(),
   bio: z.string().trim().max(500).optional(),
   avatarUrl: z.string().trim().max(500).url().or(z.literal('')).optional(),
+  avatarMediaId: z.string().cuid().nullable().optional(),
   expertise: z.array(z.string().trim().min(1).max(40)).max(12).optional(),
 };
 

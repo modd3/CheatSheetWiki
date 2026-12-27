@@ -4,6 +4,7 @@ import { articleCreateSchema, articleUpdateSchema } from '../schemas.js';
 import { articleInclude, serializeArticle } from '../lib/serialize.js';
 import { deleteArticleDocument, toArticleDocument, upsertArticleDocument } from '../lib/meili.js';
 import { asyncHandler } from '../lib/asyncHandler.js';
+import { getViewer, requireMaintainer } from '../lib/auth.js';
 
 const router = Router();
 
@@ -37,32 +38,48 @@ router.get('/:slug', asyncHandler(async (req, res) => {
   res.json(serializeArticle(article));
 }));
 
-// POST /api/articles
-router.post('/', asyncHandler(async (req, res) => {
+// POST /api/articles — reviewers and admins publish directly; contributors submit.
+router.post('/', requireMaintainer, asyncHandler(async (req, res) => {
   const parsed = articleCreateSchema.safeParse(req.body);
   if (!parsed.success) {
     return res.status(400).json({ error: parsed.error.flatten() });
   }
   const { tags, codeBlocks, ...rest } = parsed.data;
 
+  const viewer = getViewer(res);
+  const authorId = viewer.kind === 'contributor' ? viewer.id : null;
+
   const existing = await prisma.article.findUnique({ where: { slug: rest.slug } });
   if (existing) {
     return res.status(409).json({ error: `Article with slug "${rest.slug}" already exists` });
   }
 
-  const article = await prisma.article.create({
-    data: {
-      ...rest,
-      tags: {
-        create: tags.map((name) => ({
-          tag: { connectOrCreate: { where: { name }, create: { name } } },
-        })),
+  const article = await prisma.$transaction(async (tx) => {
+    const created = await tx.article.create({
+      data: {
+        ...rest,
+        authorId,
+        lastEditorId: authorId,
+        tags: {
+          create: tags.map((name) => ({
+            tag: { connectOrCreate: { where: { name }, create: { name } } },
+          })),
+        },
+        codeBlocks: {
+          create: codeBlocks.map((cb, order) => ({ ...cb, order })),
+        },
       },
-      codeBlocks: {
-        create: codeBlocks.map((cb, order) => ({ ...cb, order })),
-      },
-    },
-    include: articleInclude,
+      include: articleInclude,
+    });
+
+    if (authorId) {
+      await tx.contributor.update({
+        where: { id: authorId },
+        data: { contributions: { increment: 1 } },
+      });
+    }
+
+    return created;
   });
 
   void upsertArticleDocument(toArticleDocument(article));
@@ -70,8 +87,8 @@ router.post('/', asyncHandler(async (req, res) => {
   res.status(201).json(serializeArticle(article));
 }));
 
-// PUT /api/articles/:slug
-router.put('/:slug', asyncHandler(async (req, res) => {
+// PUT /api/articles/:slug — reviewers and admins publish directly.
+router.put('/:slug', requireMaintainer, asyncHandler(async (req, res) => {
   const parsed = articleUpdateSchema.safeParse(req.body);
   if (!parsed.success) {
     return res.status(400).json({ error: parsed.error.flatten() });
@@ -83,6 +100,9 @@ router.put('/:slug', asyncHandler(async (req, res) => {
   }
 
   const { tags, codeBlocks, ...rest } = parsed.data;
+
+  const viewer = getViewer(res);
+  const lastEditorId = viewer.kind === 'contributor' ? viewer.id : null;
 
   // Replace tag/codeBlock relations if provided, otherwise leave untouched
   if (tags) {
@@ -96,6 +116,7 @@ router.put('/:slug', asyncHandler(async (req, res) => {
     where: { id: existing.id },
     data: {
       ...rest,
+      lastEditorId,
       ...(tags
         ? {
             tags: {
@@ -117,8 +138,8 @@ router.put('/:slug', asyncHandler(async (req, res) => {
   res.json(serializeArticle(article));
 }));
 
-// DELETE /api/articles/:slug
-router.delete('/:slug', asyncHandler(async (req, res) => {
+// DELETE /api/articles/:slug — reviewers and admins can remove content.
+router.delete('/:slug', requireMaintainer, asyncHandler(async (req, res) => {
   const existing = await prisma.article.findUnique({ where: { slug: req.params.slug } });
   if (!existing) {
     return res.status(404).json({ error: 'Article not found' });

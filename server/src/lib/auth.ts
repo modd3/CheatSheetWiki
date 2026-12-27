@@ -12,6 +12,7 @@ export const publicContributorSelect = {
   github: true,
   bio: true,
   avatarUrl: true,
+  avatarMediaId: true,
   contributions: true,
   joined: true,
   expertise: true,
@@ -53,6 +54,7 @@ export function serializeContributor(contributor: {
   github: string;
   bio: string;
   avatarUrl: string | null;
+  avatarMediaId?: string | null;
   contributions: number;
   joined: Date;
   expertise: string;
@@ -64,7 +66,9 @@ export function serializeContributor(contributor: {
     username: contributor.username,
     github: contributor.github,
     bio: contributor.bio,
-    avatarUrl: contributor.avatarUrl ?? undefined,
+    avatarUrl: contributor.avatarMediaId
+      ? `/api/media/${contributor.avatarMediaId}`
+      : (contributor.avatarUrl ?? undefined),
     contributions: contributor.contributions,
     joined: contributor.joined.toISOString().slice(0, 10),
     expertise: parseExpertise(contributor.expertise),
@@ -95,6 +99,7 @@ export function viewerFromContributor(contributor: {
   github: string;
   bio: string;
   avatarUrl: string | null;
+  avatarMediaId?: string | null;
   contributions: number;
   joined: Date;
   expertise: string;
@@ -110,7 +115,9 @@ export function viewerFromContributor(contributor: {
     role,
     github: contributor.github,
     bio: contributor.bio,
-    avatarUrl: contributor.avatarUrl ?? undefined,
+    avatarUrl: contributor.avatarMediaId
+      ? `/api/media/${contributor.avatarMediaId}`
+      : contributor.avatarUrl ?? undefined,
     contributions: contributor.contributions,
     joined: contributor.joined.toISOString().slice(0, 10),
     expertise: parseExpertise(contributor.expertise),

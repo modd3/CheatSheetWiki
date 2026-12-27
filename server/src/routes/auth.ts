@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { prisma } from '../prisma.js';
 import { loginSchema, profileUpdateSchema, registerSchema } from '../schemas.js';
 import { asyncHandler } from '../lib/asyncHandler.js';
+import { deleteMediaIfUnused } from '../lib/mediaCleanup.js';
 import { hashPassword, verifyPassword } from '../lib/password.js';
 import {
   createContributorSession,
@@ -89,15 +90,39 @@ router.patch('/me', requireViewer, asyncHandler(async (req, res) => {
     return res.status(400).json({ error: parsed.error.flatten() });
   }
 
-  const { expertise, avatarUrl, ...rest } = parsed.data;
+  const { expertise, avatarUrl, avatarMediaId, ...rest } = parsed.data;
+  const data: {
+    name?: string;
+    github?: string;
+    bio?: string;
+    expertise?: string;
+    avatarUrl?: string | null;
+    avatarMediaId?: string | null;
+  } = { ...rest };
+
+  if (expertise !== undefined) data.expertise = JSON.stringify(expertise);
+  if (avatarUrl !== undefined) data.avatarUrl = avatarUrl || null;
+  if (avatarMediaId !== undefined) {
+    data.avatarMediaId = avatarMediaId;
+    if (avatarMediaId === null) data.avatarUrl = avatarUrl ?? null;
+    else if (avatarUrl === '') data.avatarUrl = null;
+  }
+
+  const previousAvatar = (
+    await prisma.contributor.findUnique({
+      where: { id: viewer.id },
+      select: { avatarMediaId: true },
+    })
+  )?.avatarMediaId ?? null;
+
   const contributor = await prisma.contributor.update({
     where: { id: viewer.id },
-    data: {
-      ...rest,
-      ...(expertise !== undefined ? { expertise: JSON.stringify(expertise) } : {}),
-      ...(avatarUrl !== undefined ? { avatarUrl: avatarUrl || null } : {}),
-    },
+    data,
   });
+
+  if (previousAvatar && previousAvatar !== contributor.avatarMediaId) {
+    await deleteMediaIfUnused(previousAvatar);
+  }
 
   res.json({ user: viewerFromContributor(contributor), contributor: serializeContributor(contributor) });
 }));

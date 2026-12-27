@@ -1,3 +1,4 @@
+import { ImageIcon } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { gsap } from 'gsap';
@@ -294,9 +295,21 @@ export default function HomePage() {
                 {(photos ?? []).map((p) => (
                   <div
                     key={p.id}
-                    className="aspect-square rounded-lg border border-[var(--border)] flex items-center justify-center group relative overflow-hidden cursor-default"
-                    style={{ backgroundColor: p.color }}
+                    className="aspect-square rounded-lg border border-[var(--border)] relative overflow-hidden group"
                   >
+                    {p.imageUrl ? (
+                      <img
+                        src={p.imageUrl}
+                        alt={p.caption}
+                        loading="lazy"
+                        className="h-full w-full object-cover"
+                      />
+                    ) : (
+                      <div className="h-full w-full flex flex-col items-center justify-center gap-1 bg-[var(--border)] text-[var(--muted-foreground)]">
+                        <ImageIcon size={18} />
+                        <span className="font-mono text-[10px]">no image</span>
+                      </div>
+                    )}
                     <span className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity bg-black/40">
                       <span className="text-[10px] text-white font-mono px-1 text-center">{p.caption}</span>
                     </span>

@@ -67,7 +67,20 @@ model Photo {
   id        String   @id @default(cuid())
   caption   String
   color     String
+  imageId   String?  @unique
+  image     Media?   @relation("PhotoImage", fields: [imageId], references: [id], onDelete: SetNull)
   createdAt DateTime @default(now())
+}
+
+// Uploaded image bytes. Stored in PostgreSQL so uploads survive redeploys on
+// platforms with ephemeral filesystems (e.g. Railway without a mounted volume).
+model Media {
+  id        String    @id @default(cuid())
+  mimeType  String
+  data      Bytes
+  createdAt DateTime  @default(now())
+  photos    Photo[]   @relation("PhotoImage")
+  contributors Contributor[] @relation("ContributorAvatar")
 }
 
 model Contributor {
@@ -77,6 +90,8 @@ model Contributor {
   github        String                 @default("")
   bio           String                 @default("")
   avatarUrl     String?
+  avatarMediaId String?  @unique
+  avatarMedia   Media?   @relation("ContributorAvatar", fields: [avatarMediaId], references: [id], onDelete: SetNull)
   contributions Int                    @default(0)
   joined        DateTime               @default(now())
   expertise     String                 @default("[]")

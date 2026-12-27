@@ -1,7 +1,5 @@
 import { Link } from 'react-router-dom';
 import { type Article } from '../lib/api';
-import { generateMeshBlobs, darkenColor } from '../lib/gradientMesh';
-import { useTheme } from '../hooks/useTheme';
 
 interface ArticleCardProps {
   article: Article;
@@ -9,10 +7,6 @@ interface ArticleCardProps {
 }
 
 export default function ArticleCard({ article, size = 'md' }: ArticleCardProps) {
-  const { theme } = useTheme();
-  const blobs = generateMeshBlobs(article.id);
-  const isDark = theme === 'dark';
-
   const sizeClasses = {
     sm: 'p-3 h-[140px]',
     md: 'overflow-hidden h-[260px]',
@@ -25,25 +19,10 @@ export default function ArticleCard({ article, size = 'md' }: ArticleCardProps) 
       className={`group block bg-[var(--card)] border border-[var(--border)] rounded-lg transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg ${sizeClasses[size]}`}
     >
       {(size === 'md' || size === 'lg') && (
-        <div className="relative overflow-hidden rounded-t-lg" style={{ height: size === 'lg' ? 160 : 120 }}>
-          <div className="absolute inset-0 flex items-center justify-center overflow-hidden bg-[#1a1a2e]">
-            {blobs.map((blob, i) => (
-              <div
-                key={i}
-                className={`absolute rounded-full ${blob.animationClass}`}
-                style={{
-                  left: `${blob.x}%`,
-                  top: `${blob.y}%`,
-                  width: `${blob.size}%`,
-                  height: `${blob.size}%`,
-                  backgroundColor: isDark ? darkenColor(blob.color, 0.2) : blob.color,
-                  opacity: isDark ? blob.opacity + 0.1 : blob.opacity,
-                  filter: 'blur(40px)',
-                  transform: 'translate(-50%, -50%)',
-                }}
-              />
-            ))}
-          </div>
+        <div className="border-b border-[var(--border)] bg-[var(--muted)] px-3 py-2">
+          <span className="font-mono text-[10px] uppercase tracking-wider text-[var(--muted-foreground)]">
+            {article.category}
+          </span>
         </div>
       )}
       <div className={size === 'sm' ? '' : 'p-3'}>

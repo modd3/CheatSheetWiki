@@ -5,8 +5,10 @@ import { asyncHandler } from '../lib/asyncHandler.js';
 import {
   getViewer,
   publicContributorSelect,
+  requireMaintainer,
   serializeContributor,
 } from '../lib/auth.js';
+import { deleteMediaIfUnused } from '../lib/mediaCleanup.js';
 
 const router = Router();
 
@@ -33,8 +35,9 @@ router.get('/:username', asyncHandler(async (req, res) => {
   res.json(serializeContributor(contributor));
 }));
 
-// PATCH /api/contributors/:id — maintainers manage roles and public profiles
-router.patch('/:id', asyncHandler(async (req, res) => {
+// PATCH /api/contributors/:id — maintainers manage roles and public profiles;
+// role changes are restricted to admins inside the handler.
+router.patch('/:id', requireMaintainer, asyncHandler(async (req, res) => {
   const viewer = getViewer(res);
   const parsed = contributorAdminUpdateSchema.safeParse(req.body);
   if (!parsed.success) {
@@ -54,16 +57,33 @@ router.patch('/:id', asyncHandler(async (req, res) => {
     return res.status(400).json({ error: 'The admin account keeps its role' });
   }
 
-  const { expertise, avatarUrl, ...rest } = parsed.data;
+  const { expertise, avatarUrl, avatarMediaId, ...rest } = parsed.data;
+  const data: {
+    name?: string;
+    github?: string;
+    bio?: string;
+    expertise?: string;
+    avatarUrl?: string | null;
+    avatarMediaId?: string | null;
+  } = { ...rest };
+
+  if (expertise !== undefined) data.expertise = JSON.stringify(expertise);
+  if (avatarUrl !== undefined) data.avatarUrl = avatarUrl || null;
+  if (avatarMediaId !== undefined) {
+    data.avatarMediaId = avatarMediaId;
+    if (avatarMediaId === null) data.avatarUrl = avatarUrl ?? null;
+    else if (avatarUrl === '') data.avatarUrl = null;
+  }
+
   const contributor = await prisma.contributor.update({
     where: { id: existing.id },
-    data: {
-      ...rest,
-      ...(expertise !== undefined ? { expertise: JSON.stringify(expertise) } : {}),
-      ...(avatarUrl !== undefined ? { avatarUrl: avatarUrl || null } : {}),
-    },
+    data,
     select: publicContributorSelect,
   });
+
+  if (existing.avatarMediaId && existing.avatarMediaId !== contributor.avatarMediaId) {
+    await deleteMediaIfUnused(existing.avatarMediaId);
+  }
 
   res.json(serializeContributor(contributor));
 }));

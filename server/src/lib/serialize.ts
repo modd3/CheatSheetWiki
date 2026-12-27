@@ -13,7 +13,9 @@ function serializeContributorSummary(contributor: any) {
     id: contributor.id,
     name: contributor.name,
     username: contributor.username,
-    avatarUrl: contributor.avatarUrl ?? undefined,
+    avatarUrl: contributor.avatarMediaId
+      ? `/api/media/${contributor.avatarMediaId}`
+      : contributor.avatarUrl ?? undefined,
     github: contributor.github,
     role: contributor.role,
   };
