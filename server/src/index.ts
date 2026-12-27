@@ -1,6 +1,7 @@
 import 'dotenv/config';
 import express from 'express';
 import cors from 'cors';
+import path from 'node:path';
 import { prisma } from './prisma.js';
 import adminRouter from './routes/admin.js';
 import articlesRouter from './routes/articles.js';
@@ -89,6 +90,17 @@ app.use('/api/guestbook', createRateLimit({ limit: 5, windowMs: 60_000 }), guest
 app.use('/api/photos', photosRouter);
 app.use('/api/contributors', contributorsRouter);
 app.use('/api/search', searchRouter);
+
+// In production this process also serves the built frontend (app/dist). It is
+// resolved from the repository root, where `npm start` runs.
+app.use('/api', (_req, res) => res.status(404).json({ error: 'Not found' }));
+const webDir = path.resolve(process.cwd(), 'app/dist');
+app.use(express.static(webDir));
+app.get('*', (_req, res, next) => {
+  res.sendFile(path.join(webDir, 'index.html'), (err) => {
+    if (err) next(err);
+  });
+});
 
 app.use((err: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
   console.error(err);
